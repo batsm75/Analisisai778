@@ -45,7 +45,7 @@ export default function MobileUserMenu() {
             onClick={() => { setOpen(false); logout(); }}
             className="w-full flex items-center gap-2 px-3 py-2.5 text-[11px] font-mono tracking-widest text-zinc-300 hover:bg-[#111] hover:text-[#FF003C] transition-colors"
           >
-            <LogOut className="w-3.5 h-3.5" /> LOGOUT
+            <LogOut className="w-3.5 h-3.5" /> KELUAR
           </button>
         </div>
       )}

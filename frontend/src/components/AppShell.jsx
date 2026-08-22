@@ -13,7 +13,7 @@ export default function AppShell({ children, title, subtitle, right }) {
       <div className="flex-1 flex flex-col min-w-0">
         <TickerBar />
         <div className="h-12 border-b border-[#222] bg-[#0A0A0A] flex items-center justify-between px-4 md:px-6 gap-3">
-          <Link to="/dashboard" className="md:hidden flex items-center gap-2 shrink-0" data-testid="mobile-brand">
+          <Link to="/analyze" className="md:hidden flex items-center gap-2 shrink-0" data-testid="mobile-brand">
             <Terminal className="w-4 h-4 text-[#FFB000]" strokeWidth={1.5} />
             <span className="font-mono text-[10px] tracking-[0.2em] text-[#FFB000]">APEXQUANT</span>
           </Link>
@@ -34,8 +34,8 @@ export default function AppShell({ children, title, subtitle, right }) {
           {children}
         </div>
         <div className="hidden md:flex border-t border-[#222] bg-[#050505] px-6 py-2 text-[10px] font-mono text-zinc-600 items-center justify-between">
-          <span>APEXQUANT ELITE • ANALYSIS ONLY • NOT FINANCIAL ADVICE</span>
-          <span>SYSTEM STATUS: <span className="text-[#00FF41]">ONLINE</span></span>
+          <span>APEXQUANT ELITE • HANYA ANALISIS • BUKAN SARAN KEUANGAN</span>
+          <span>STATUS SISTEM: <span className="text-[#00FF41]">ONLINE</span></span>
         </div>
         <BottomNav />
       </div>

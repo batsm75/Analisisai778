@@ -14,7 +14,6 @@ from auth import auth_router
 from routes.settings_routes import router as settings_router
 from routes.analyses_routes import router as analyses_router
 from routes.history_routes import router as history_router
-from routes.dashboard_routes import router as dashboard_router
 from routes.predictions_routes import router as predictions_router
 from routes.market_routes import router as market_router
 from routes.files_routes import router as files_router
@@ -36,7 +35,6 @@ app.include_router(auth_router)
 app.include_router(settings_router)
 app.include_router(analyses_router)
 app.include_router(history_router)
-app.include_router(dashboard_router)
 app.include_router(predictions_router)
 app.include_router(market_router)
 app.include_router(files_router)

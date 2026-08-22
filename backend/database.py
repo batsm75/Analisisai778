@@ -25,8 +25,6 @@ async def ensure_indexes() -> None:
     await db.analyses.create_index("trade_status")
     await db.predictions.create_index([("user_id", 1), ("created_at", -1)])
     await db.predictions.create_index("prediction_id", unique=True)
-    await db.market_signals.create_index([("created_at", -1)])
-    await db.market_signals.create_index("pair")
 
 
 def close_client() -> None:

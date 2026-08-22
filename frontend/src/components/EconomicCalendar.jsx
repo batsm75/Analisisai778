@@ -16,7 +16,7 @@ function EconomicCalendar({ height = 560, importance = "-1,0,1" }) {
       isTransparent: false,
       width: "100%",
       height: String(height),
-      locale: "en",
+      locale: "id",
       importanceFilter: importance,
       currencyFilter: "USD,EUR,GBP,JPY,CNY,CAD,AUD,NZD,CHF",
       backgroundColor: "#0a0a0a",

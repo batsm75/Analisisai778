@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -23,6 +23,34 @@
         -->
         <title>Emergent | Fullstack App</title>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
+        <script>
+        /* Redam error lintas-domain (widget TradingView dsb) agar tidak memicu overlay "Uncaught runtime errors". */
+        (function () {
+          function isForeign(e) {
+            var msg = (e && e.message) || "";
+            if (/^script error/i.test(msg.trim())) return true;
+            var src = (e && e.filename) || "";
+            if (!src) return !e.error;
+            if (src.indexOf(window.location.origin) === 0) return false;
+            return /tradingview|s3\.tradingview\.com|emergent\.sh/i.test(src) || !e.error;
+          }
+          window.addEventListener("error", function (e) {
+            if (isForeign(e)) {
+              e.stopImmediatePropagation();
+              e.preventDefault();
+              return false;
+            }
+          }, true);
+          window.addEventListener("unhandledrejection", function (e) {
+            var r = e && e.reason;
+            var m = String((r && (r.message || r.stack)) || r || "");
+            if (/^script error/i.test(m) || /tradingview/i.test(m)) {
+              e.stopImmediatePropagation();
+              e.preventDefault();
+            }
+          }, true);
+        })();
+        </script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>
     <body>

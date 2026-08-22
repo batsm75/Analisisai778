@@ -1,5 +1,7 @@
 """Market data providers: Binance, Bitget, TwelveData, Sosovalue."""
 import os
+import time
+import asyncio
 import httpx
 from typing import List, Dict, Any, Optional
 from dotenv import load_dotenv
@@ -10,6 +12,60 @@ load_dotenv(ROOT_DIR / '.env')
 
 TWELVEDATA_KEY = os.environ.get("TWELVEDATA_API_KEY")
 SOSOVALUE_KEY = os.environ.get("SOSOVALUE_API_KEY")
+
+# --- Rate limit & cache untuk TwelveData (free tier ~8 request/menit) ---
+TD_MAX_PER_MIN = 7
+_td_lock = asyncio.Lock()
+_td_calls: List[float] = []
+_cache: Dict[str, Any] = {}
+
+
+def _cache_get(key: str):
+    v = _cache.get(key)
+    if v and v[0] > time.time():
+        return v[1]
+    return None
+
+
+def _cache_set(key: str, value: Any, ttl: int) -> None:
+    _cache[key] = (time.time() + ttl, value)
+
+
+async def _td_slot() -> None:
+    """Tahan permintaan agar tidak melewati kuota TwelveData per menit."""
+    global _td_calls
+    async with _td_lock:
+        now = time.time()
+        _td_calls = [t for t in _td_calls if now - t < 60]
+        if len(_td_calls) >= TD_MAX_PER_MIN:
+            wait = 60 - (now - _td_calls[0]) + 0.5
+            await asyncio.sleep(max(0.0, min(wait, 15.0)))
+            now = time.time()
+            _td_calls = [t for t in _td_calls if now - t < 60]
+        _td_calls.append(time.time())
+
+
+async def _td_get(url: str) -> Dict[str, Any]:
+    """GET ke TwelveData dengan rate limiting + 1x retry saat 429."""
+    for attempt in (1, 2):
+        await _td_slot()
+        async with httpx.AsyncClient(timeout=25) as c:
+            r = await c.get(url)
+        if r.status_code == 429:
+            if attempt == 1:
+                await asyncio.sleep(20)
+                continue
+            raise RuntimeError("Batas permintaan data FX (TwelveData) tercapai, coba lagi sekitar 1 menit")
+        r.raise_for_status()
+        d = r.json()
+        if isinstance(d, dict) and d.get("status") == "error":
+            msg = str(d.get("message", "TwelveData error"))
+            if "limit" in msg.lower() and attempt == 1:
+                await asyncio.sleep(20)
+                continue
+            raise RuntimeError(msg)
+        return d
+    raise RuntimeError("Data FX tidak tersedia saat ini")
 
 # Crypto pair defaults for scans
 DEFAULT_CRYPTO_PAIRS = [
@@ -73,7 +129,7 @@ async def binance_ticker_24h(pair: str) -> Dict[str, Any]:
 
 async def bitget_klines(pair: str, timeframe: str = "1h", limit: int = 200) -> List[Dict[str, float]]:
     """Bitget V2 fallback (V1 was decommissioned)."""
-    interval_map = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "1H", "4h": "4H", "1d": "1D"}
+    interval_map = {"1m": "1m", "5m": "5m", "15m": "15m", "30m": "30m", "1h": "1H", "4h": "4H", "1d": "1D"}
     interval = interval_map.get(timeframe_to_binance(timeframe), "1H")
     symbol = pair.replace("/", "").upper()
     url = (
@@ -123,16 +179,15 @@ async def bitget_ticker(pair: str) -> Dict[str, Any]:
 async def twelvedata_series(pair: str, timeframe: str = "1h", limit: int = 200) -> List[Dict[str, float]]:
     interval = timeframe_to_td(timeframe)
     symbol = pair if "/" in pair else pair.replace("USD", "/USD") if pair.startswith("XAU") else pair
+    ck = f"td:series:{symbol}:{interval}:{limit}"
+    cached = _cache_get(ck)
+    if cached is not None:
+        return cached
     url = f"https://api.twelvedata.com/time_series?symbol={symbol}&interval={interval}&outputsize={limit}&apikey={TWELVEDATA_KEY}"
-    async with httpx.AsyncClient(timeout=20) as c:
-        r = await c.get(url)
-    r.raise_for_status()
-    d = r.json()
-    if d.get("status") == "error":
-        raise RuntimeError(d.get("message", "TwelveData error"))
+    d = await _td_get(url)
     values = d.get("values", [])
     values.reverse()
-    return [{
+    out = [{
         "time": v["datetime"],
         "open": float(v["open"]),
         "high": float(v["high"]),
@@ -140,22 +195,26 @@ async def twelvedata_series(pair: str, timeframe: str = "1h", limit: int = 200) 
         "close": float(v["close"]),
         "volume": float(v.get("volume", 0) or 0),
     } for v in values]
+    ttl = 45 if interval in ("1min", "5min", "15min") else 120
+    _cache_set(ck, out, ttl)
+    return out
 
 
 async def twelvedata_quote(pair: str) -> Dict[str, Any]:
+    ck = f"td:quote:{pair}"
+    cached = _cache_get(ck)
+    if cached is not None:
+        return cached
     url = f"https://api.twelvedata.com/quote?symbol={pair}&apikey={TWELVEDATA_KEY}"
-    async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.get(url)
-    r.raise_for_status()
-    d = r.json()
-    if d.get("status") == "error":
-        raise RuntimeError(d.get("message", "TwelveData error"))
-    return {
+    d = await _td_get(url)
+    out = {
         "price": float(d.get("close", 0)),
         "change_pct": float(d.get("percent_change", 0) or 0),
         "high_24h": float(d.get("high", 0) or 0),
         "low_24h": float(d.get("low", 0) or 0),
     }
+    _cache_set(ck, out, 60)
+    return out
 
 
 async def get_candles(market: str, pair: str, timeframe: str = "1h", limit: int = 200) -> List[Dict[str, float]]:

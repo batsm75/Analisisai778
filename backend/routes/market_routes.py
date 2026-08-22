@@ -5,6 +5,8 @@ from providers.market_data import DEFAULT_CRYPTO_PAIRS, DEFAULT_FX_PAIRS, get_qu
 
 router = APIRouter(prefix="/api/market", tags=["market"])
 
+_strip_cache = None  # (expires_ts, payload)
+
 
 @router.get("/symbols")
 async def get_symbols(user=Depends(get_current_user)):
@@ -25,10 +27,15 @@ async def quote(market: str, pair: str, user=Depends(get_current_user)):
 
 @router.get("/ticker-strip")
 async def ticker_strip(user=Depends(get_current_user)):
-    """Return top-of-app ticker strip (major pairs, no auth on client)."""
+    """Ticker strip atas aplikasi (di-cache 60 detik agar hemat kuota provider)."""
     import asyncio
+    import time
+    global _strip_cache
+    if _strip_cache and _strip_cache[0] > time.time():
+        return _strip_cache[1]
     pairs = [("crypto", "BTCUSDT"), ("crypto", "ETHUSDT"), ("crypto", "SOLUSDT"),
              ("fx", "EUR/USD"), ("fx", "GBP/USD"), ("fx", "XAU/USD"), ("fx", "USD/JPY")]
+
     async def one(m, p):
         try:
             q = await get_quote(m, p)
@@ -36,4 +43,7 @@ async def ticker_strip(user=Depends(get_current_user)):
         except Exception:
             return None
     out = await asyncio.gather(*[one(m, p) for m, p in pairs])
-    return {"items": [o for o in out if o]}
+    payload = {"items": [o for o in out if o]}
+    if payload["items"]:
+        _strip_cache = (time.time() + 60, payload)
+    return payload

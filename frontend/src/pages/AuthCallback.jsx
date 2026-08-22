@@ -27,8 +27,8 @@ export default function AuthCallback() {
           headers: { "X-Session-ID": sessionId },
         });
         setUser(r.data);
-        window.history.replaceState(null, "", "/dashboard");
-        navigate("/dashboard", { replace: true, state: { user: r.data } });
+        window.history.replaceState(null, "", "/analyze");
+        navigate("/analyze", { replace: true, state: { user: r.data } });
       } catch (e) {
         navigate("/?error=auth", { replace: true });
       }
@@ -38,7 +38,7 @@ export default function AuthCallback() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#050505] text-[#FFB000] font-mono text-sm">
       <div className="flex items-center gap-3">
-        <span className="cursor-blink">AUTHENTICATING SESSION</span>
+        <span className="cursor-blink">MEMVERIFIKASI SESI</span>
       </div>
     </div>
   );

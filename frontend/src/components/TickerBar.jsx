@@ -20,7 +20,7 @@ export default function TickerBar() {
   if (!items.length) {
     return (
       <div className="h-9 border-b border-[#222] bg-[#0A0A0A] flex items-center px-4 text-[10px] font-mono text-zinc-600 tracking-widest">
-        <span className="cursor-blink">LOADING FEED</span>
+        <span className="cursor-blink">MEMUAT DATA</span>
       </div>
     );
   }

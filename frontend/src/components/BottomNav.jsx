@@ -1,20 +1,19 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { Radar, LineChart, MessageSquare, History, Settings as SettingsIcon } from "lucide-react";
+import { LineChart, MessageSquare, History, Settings as SettingsIcon } from "lucide-react";
 
 const items = [
-  { to: "/dashboard", label: "INSIDER", icon: Radar, testid: "bottom-nav-dashboard" },
-  { to: "/analyze", label: "SETUP", icon: LineChart, testid: "bottom-nav-analyze" },
-  { to: "/prediction", label: "PREDICT", icon: MessageSquare, testid: "bottom-nav-prediction" },
-  { to: "/history", label: "HISTORY", icon: History, testid: "bottom-nav-history" },
-  { to: "/settings", label: "SETUP", icon: SettingsIcon, testid: "bottom-nav-settings" },
+  { to: "/analyze", label: "ANALISIS", icon: LineChart, testid: "bottom-nav-analyze" },
+  { to: "/prediction", label: "PREDIKSI", icon: MessageSquare, testid: "bottom-nav-prediction" },
+  { to: "/history", label: "RIWAYAT", icon: History, testid: "bottom-nav-history" },
+  { to: "/settings", label: "ATUR", icon: SettingsIcon, testid: "bottom-nav-settings" },
 ];
 
 export default function BottomNav() {
   return (
     <nav
       data-testid="bottom-nav"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0A0A0A] border-t border-[#222] grid grid-cols-5"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0A0A0A] border-t border-[#222] grid grid-cols-4"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       {items.map((it, idx) => (
@@ -31,7 +30,7 @@ export default function BottomNav() {
           }
         >
           <it.icon className="w-4 h-4" strokeWidth={1.75} />
-          <span className="font-mono text-[9px] tracking-widest">{idx === 4 ? "CONFIG" : it.label}</span>
+          <span className="font-mono text-[9px] tracking-widest">{it.label}</span>
         </NavLink>
       ))}
     </nav>

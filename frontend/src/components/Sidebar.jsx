@@ -1,21 +1,20 @@
 import React from "react";
 import { NavLink, Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { Activity, Radar, LineChart, MessageSquare, History, Settings as SettingsIcon, LogOut, Terminal } from "lucide-react";
+import { LineChart, MessageSquare, History, Settings as SettingsIcon, LogOut, Terminal } from "lucide-react";
 
 const items = [
-  { to: "/dashboard", label: "MARKET INSIDER", icon: Radar, testid: "nav-dashboard" },
-  { to: "/analyze", label: "AI SETUP", icon: LineChart, testid: "nav-analyze" },
-  { to: "/prediction", label: "PREDICTION", icon: MessageSquare, testid: "nav-prediction" },
-  { to: "/history", label: "HISTORY", icon: History, testid: "nav-history" },
-  { to: "/settings", label: "SETTINGS", icon: SettingsIcon, testid: "nav-settings" },
+  { to: "/analyze", label: "ANALISIS AI", icon: LineChart, testid: "nav-analyze" },
+  { to: "/prediction", label: "PREDIKSI", icon: MessageSquare, testid: "nav-prediction" },
+  { to: "/history", label: "RIWAYAT", icon: History, testid: "nav-history" },
+  { to: "/settings", label: "PENGATURAN", icon: SettingsIcon, testid: "nav-settings" },
 ];
 
 export default function Sidebar() {
   const { user, logout } = useAuth();
   return (
     <aside className="hidden md:flex w-56 shrink-0 h-full bg-[#050505] border-r border-[#222] flex-col" data-testid="sidebar">
-      <Link to="/dashboard" className="px-4 py-4 border-b border-[#222] flex items-center gap-2 group">
+      <Link to="/analyze" className="px-4 py-4 border-b border-[#222] flex items-center gap-2 group">
         <Terminal className="w-5 h-5 text-[#FFB000]" strokeWidth={1.5} />
         <div className="leading-tight">
           <div className="font-mono text-[11px] tracking-[0.2em] text-[#FFB000]">APEXQUANT</div>
@@ -60,7 +59,7 @@ export default function Sidebar() {
           onClick={logout}
           className="w-full font-mono text-[10px] tracking-widest text-zinc-400 border border-[#333] hover:border-[#FF003C] hover:text-[#FF003C] py-1.5 flex items-center justify-center gap-2 transition-colors"
         >
-          <LogOut className="w-3 h-3" /> LOGOUT
+          <LogOut className="w-3 h-3" /> KELUAR
         </button>
       </div>
     </aside>

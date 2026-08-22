@@ -41,7 +41,7 @@ function TradingViewChart({ market = "crypto", pair = "BTCUSDT", interval = "60"
       timezone: "Etc/UTC",
       theme: "dark",
       style: "1",
-      locale: "en",
+      locale: "id",
       backgroundColor: "#0a0a0a",
       gridColor: "rgba(255, 176, 0, 0.06)",
       hide_top_toolbar: false,

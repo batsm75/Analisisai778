@@ -8,6 +8,10 @@ import { toast } from "sonner";
 import { Trash2, Eye } from "lucide-react";
 
 const STATUSES = ["ALL", "Win", "Loss", "BreakEven", "Pending"];
+const LABEL = {
+  ALL: "SEMUA", Win: "MENANG", Loss: "KALAH", BreakEven: "BREAKEVEN", Pending: "MENUNGGU",
+  crypto: "CRYPTO", fx: "FOREX", Scalping: "SCALPING", Intraday: "INTRADAY", Swing: "SWING",
+};
 
 export default function History() {
   const [items, setItems] = useState([]);
@@ -29,36 +33,35 @@ export default function History() {
       setItems(r.data.items || []);
       setTotal(r.data.total || 0);
     } catch (e) {
-      toast.error("Load failed");
+      toast.error("Gagal memuat riwayat");
     } finally { setLoading(false); }
   };
   const loadStats = async () => {
     try { const r = await api.get("/history/stats"); setStats(r.data); } catch {}
   };
-  useEffect(() => { load(); }, [status, market, mode]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [status, market, mode]);
   useEffect(() => { loadStats(); }, [items.length]);
 
   const del = async (id) => {
-    if (!confirm("Delete this analysis?")) return;
+    if (!window.confirm("Hapus analisis ini?")) return;
     try {
       await api.delete(`/history/${id}`);
       setItems((p) => p.filter((x) => x.analysis_id !== id));
-      toast.success("Deleted");
-    } catch { toast.error("Delete failed"); }
+      toast.success("Analisis dihapus");
+    } catch { toast.error("Gagal menghapus"); }
   };
 
   return (
-    <AppShell title="History · Trade Journal" subtitle="HISTORY.LEDGER">
+    <AppShell title="Riwayat · Jurnal Trading" subtitle="RIWAYAT.JURNAL">
       <div className="grid grid-cols-12 gap-3">
-        {/* Stats */}
         <div className="col-span-12">
-          <Panel title="PERFORMANCE STATS">
+          <Panel title="STATISTIK PERFORMA">
             <div className="p-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
               <StatCard label="TOTAL" v={stats?.total ?? 0} />
               <StatCard label="WIN RATE" v={`${stats?.win_rate ?? 0}%`} color="#00FF41" />
-              <StatCard label="WINS" v={stats?.win ?? 0} color="#00FF41" />
-              <StatCard label="LOSSES" v={stats?.loss ?? 0} color="#FF003C" />
-              <StatCard label="PENDING" v={stats?.pending ?? 0} color="#FFB000" />
+              <StatCard label="MENANG" v={stats?.win ?? 0} color="#00FF41" />
+              <StatCard label="KALAH" v={stats?.loss ?? 0} color="#FF003C" />
+              <StatCard label="MENUNGGU" v={stats?.pending ?? 0} color="#FFB000" />
             </div>
             {stats?.per_mode && (
               <div className="border-t border-[#222] px-3 py-2 grid grid-cols-3 gap-3">
@@ -66,7 +69,7 @@ export default function History() {
                   <div key={m} className="border border-[#222] p-2">
                     <div className="font-mono text-[10px] text-zinc-500 tracking-widest">{m.toUpperCase()}</div>
                     <div className="flex items-center justify-between mt-1">
-                      <div className="font-mono text-xs text-zinc-300">{s.total} setups</div>
+                      <div className="font-mono text-xs text-zinc-300">{s.total} setup</div>
                       <div className="font-mono text-xs text-[#00FF41]">{s.win_rate}%</div>
                     </div>
                   </div>
@@ -76,34 +79,32 @@ export default function History() {
           </Panel>
         </div>
 
-        {/* Filters */}
         <div className="col-span-12">
-          <Panel title="FILTERS">
+          <Panel title="FILTER">
             <div className="p-3 flex flex-wrap gap-4">
               <FilterGroup label="STATUS" opts={STATUSES} v={status} setV={setStatus} tid="status" />
               <FilterGroup label="MARKET" opts={["ALL", "crypto", "fx"]} v={market} setV={setMarket} tid="market" />
               <FilterGroup label="MODE" opts={["ALL", "Scalping", "Intraday", "Swing"]} v={mode} setV={setMode} tid="mode" />
-              <div className="ml-auto font-mono text-[11px] text-zinc-500 self-end">{total} RESULT{total !== 1 ? "S" : ""}</div>
+              <div className="ml-auto font-mono text-[11px] text-zinc-500 self-end">{total} HASIL</div>
             </div>
           </Panel>
         </div>
 
-        {/* Table */}
         <div className="col-span-12">
-          <Panel title="ANALYSES">
+          <Panel title="DAFTAR ANALISIS">
             {loading ? (
-              <div className="p-12 text-center font-mono text-xs text-zinc-500 cursor-blink">LOADING</div>
+              <div className="p-12 text-center font-mono text-xs text-zinc-500 cursor-blink">MEMUAT</div>
             ) : items.length === 0 ? (
-              <div className="p-12 text-center font-mono text-xs text-zinc-500">NO ANALYSES YET · <Link to="/analyze" className="text-[#FFB000] underline underline-offset-4">CREATE ONE</Link></div>
+              <div className="p-12 text-center font-mono text-xs text-zinc-500">BELUM ADA ANALISIS · <Link to="/analyze" className="text-[#FFB000] underline underline-offset-4">BUAT SEKARANG</Link></div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full font-mono text-xs" data-testid="history-table">
                   <thead>
                     <tr className="text-zinc-500 text-[10px] uppercase tracking-widest">
-                      <th className="text-left py-2 px-3 border-b border-[#222]">Date</th>
+                      <th className="text-left py-2 px-3 border-b border-[#222]">Tanggal</th>
                       <th className="text-left py-2 px-3 border-b border-[#222]">Pair</th>
                       <th className="text-left py-2 px-3 border-b border-[#222]">Mode</th>
-                      <th className="text-left py-2 px-3 border-b border-[#222]">Source</th>
+                      <th className="text-left py-2 px-3 border-b border-[#222]">Sumber</th>
                       <th className="text-left py-2 px-3 border-b border-[#222]">Bias</th>
                       <th className="text-right py-2 px-3 border-b border-[#222]">R:R</th>
                       <th className="text-right py-2 px-3 border-b border-[#222]">Conf</th>
@@ -117,7 +118,7 @@ export default function History() {
                         <td className="py-1.5 px-3 text-zinc-500">{it.created_at?.slice(0, 16).replace("T", " ")}</td>
                         <td className="py-1.5 px-3 text-zinc-100 font-bold">{it.pair}</td>
                         <td className="py-1.5 px-3 text-zinc-400">{it.mode}</td>
-                        <td className="py-1.5 px-3 text-zinc-500 uppercase">{it.source}</td>
+                        <td className="py-1.5 px-3 text-zinc-500 uppercase">{it.source === "upload" ? "UNGGAH" : "LIVE"}</td>
                         <td className="py-1.5 px-3"><SignalBadge signal={it.setup?.bias} /></td>
                         <td className="py-1.5 px-3 text-right text-zinc-200 tabular">{Number(it.setup?.risk_reward || 0).toFixed(2)}</td>
                         <td className="py-1.5 px-3 text-right text-[#FFB000] tabular">{it.setup?.confidence}%</td>
@@ -161,7 +162,7 @@ function FilterGroup({ label, opts, v, setV, tid }) {
             data-testid={`filter-${tid}-${o}`}
             onClick={() => setV(o)}
             className={`px-2 py-1 font-mono text-[10px] tracking-widest border ${v === o ? "border-[#FFB000] text-[#FFB000] bg-[#FFB000]/10" : "border-[#333] text-zinc-400"}`}
-          >{o.toUpperCase()}</button>
+          >{LABEL[o] || o.toUpperCase()}</button>
         ))}
       </div>
     </div>

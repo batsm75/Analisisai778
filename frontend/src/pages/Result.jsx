@@ -10,6 +10,8 @@ import { ArrowLeft, CheckCircle2, XCircle, Minus, Clock, Save } from "lucide-rea
 import TradingViewChart from "@/components/TradingViewChart";
 import ChartImage from "@/components/ChartImage";
 
+const STATUS_LABEL = { Win: "MENANG", Loss: "KALAH", BreakEven: "BREAKEVEN", Pending: "MENUNGGU" };
+
 export default function Result() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -24,7 +26,7 @@ export default function Result() {
         setData(r.data);
         setNotes(r.data.notes || "");
       } catch (e) {
-        toast.error("Not found");
+        toast.error("Analisis tidak ditemukan");
         nav("/history");
       }
     })();
@@ -35,9 +37,9 @@ export default function Result() {
     try {
       const r = await api.patch(`/analyses/${id}/status`, { status, notes });
       setData(r.data);
-      toast.success(`Marked ${status}`);
+      toast.success(`Status diubah menjadi ${STATUS_LABEL[status] || status}`);
     } catch (e) {
-      toast.error("Update failed");
+      toast.error("Gagal memperbarui");
     } finally { setSaving(false); }
   };
 
@@ -46,16 +48,16 @@ export default function Result() {
     try {
       const r = await api.post(`/analyses/${id}/evaluate-loss`);
       setData(r.data);
-      toast.success("Post-mortem generated");
+      toast.success("Post-mortem selesai");
     } catch (e) {
-      toast.error("Post-mortem failed");
+      toast.error("Post-mortem gagal");
     } finally { setSaving(false); }
   };
 
   if (!data) {
     return (
-      <AppShell title="Loading" subtitle="RESULT">
-        <div className="panel p-12 text-center font-mono text-xs text-zinc-500 cursor-blink">FETCHING SETUP</div>
+      <AppShell title="Memuat" subtitle="HASIL">
+        <div className="panel p-12 text-center font-mono text-xs text-zinc-500 cursor-blink">MENGAMBIL SETUP</div>
       </AppShell>
     );
   }
@@ -63,23 +65,24 @@ export default function Result() {
   const s = data.setup;
   const bias = s.bias;
   const biasColor = bias === "BUY" ? "text-[#00FF41]" : bias === "SELL" ? "text-[#FF003C]" : "text-zinc-400";
+  const tfs = data.inputs?.timeframes || [];
 
   return (
     <AppShell
       title={`${data.pair} · ${data.mode.toUpperCase()}`}
-      subtitle={`SETUP.${data.source.toUpperCase()} / ${data.market.toUpperCase()}`}
+      subtitle={`SETUP.${data.source === "upload" ? "UNGGAH" : "LIVE"} / ${data.market.toUpperCase()}`}
       right={
         <Link to="/history" className="border border-[#333] hover:border-[#FFB000] hover:text-[#FFB000] text-zinc-400 px-3 py-1.5 font-mono text-[10px] tracking-widest flex items-center gap-2">
-          <ArrowLeft className="w-3 h-3" /> HISTORY
+          <ArrowLeft className="w-3 h-3" /> RIWAYAT
         </Link>
       }
     >
       <div className="grid grid-cols-12 gap-3">
         <div className="col-span-12 lg:col-span-8 space-y-3">
-          <Panel title={`BIAS · ${data.pair}`}>
+          <Panel title={`BIAS · ${data.pair}`} right={tfs.length ? <span className="text-zinc-500">TF {tfs.join(" / ")}</span> : null}>
             <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
-                <div className="font-mono text-[10px] tracking-widest text-zinc-500">DIRECTION</div>
+                <div className="font-mono text-[10px] tracking-widest text-zinc-500">ARAH</div>
                 <div className={`text-3xl font-black font-mono ${biasColor}`} data-testid="bias-value">{bias}</div>
               </div>
               <div>
@@ -98,14 +101,14 @@ export default function Result() {
             </div>
           </Panel>
 
-          <Panel title={`LIVE CHART · ${data.pair} (TRADINGVIEW)`}>
+          <Panel title={`CHART LIVE · ${data.pair} (TRADINGVIEW)`}>
             <div className="p-1 bg-[#0A0A0A]">
               <TradingViewChart market={data.market} pair={data.pair} interval={data.mode === "Scalping" ? "15" : data.mode === "Swing" ? "240" : "60"} height={440} />
             </div>
           </Panel>
 
           {data.chart_paths && data.chart_paths.length > 0 && (
-            <Panel title="UPLOADED CHART REFERENCES">
+            <Panel title="CHART YANG DIUNGGAH">
               <div className="p-3 grid grid-cols-1 sm:grid-cols-3 gap-2" data-testid="uploaded-charts">
                 {data.chart_paths.map((p, i) => (
                   <ChartImage key={i} path={p} alt={`chart-${i + 1}`} className="w-full aspect-video object-cover border border-[#222]" />
@@ -114,14 +117,14 @@ export default function Result() {
             </Panel>
           )}
 
-          <Panel title="ENTRY / STOP / TARGETS">
+          <Panel title="ENTRY / STOP LOSS / TAKE PROFIT">
             <div className="p-3">
               <table className="w-full font-mono text-xs">
                 <thead>
                   <tr className="text-zinc-500 uppercase text-[10px] tracking-widest">
                     <th className="text-left py-1 border-b border-[#222]">Level</th>
-                    <th className="text-right py-1 border-b border-[#222]">Price</th>
-                    <th className="text-right py-1 border-b border-[#222]">Close %</th>
+                    <th className="text-right py-1 border-b border-[#222]">Harga</th>
+                    <th className="text-right py-1 border-b border-[#222]">Tutup %</th>
                   </tr>
                 </thead>
                 <tbody className="tabular">
@@ -147,35 +150,30 @@ export default function Result() {
             </div>
           </Panel>
 
-          <Panel title="MARKET STRUCTURE">
+          <Panel title="STRUKTUR MARKET">
             <div className="p-3 text-sm text-zinc-300 leading-relaxed">{s.market_structure}</div>
           </Panel>
-          <Panel title="TECHNICAL REASONING">
+          <Panel title="ALASAN TEKNIS">
             <div className="p-3 text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">{s.technical_reasoning}</div>
           </Panel>
-          <Panel title="FUNDAMENTAL CONTEXT">
+          <Panel title="KONTEKS FUNDAMENTAL">
             <div className="p-3 text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">{s.fundamental_context}</div>
           </Panel>
-          <Panel title="INVALIDATION">
+          <Panel title="INVALIDASI">
             <div className="p-3 text-sm text-[#FF003C]/90 leading-relaxed whitespace-pre-wrap">{s.invalidation}</div>
           </Panel>
-          {s.verification_notes && (
-            <Panel title="DEEPSEEK VERIFICATION">
-              <div className="p-3 text-sm text-zinc-400 leading-relaxed whitespace-pre-wrap font-mono">{s.verification_notes}</div>
-            </Panel>
-          )}
           {data.loss_postmortem && (
-            <Panel title="LOSS POST-MORTEM">
+            <Panel title="POST-MORTEM KERUGIAN">
               <pre className="p-3 text-xs text-zinc-300 font-mono whitespace-pre-wrap">{data.loss_postmortem}</pre>
             </Panel>
           )}
           <div className="text-[10px] font-mono text-zinc-600 leading-relaxed border border-[#222] p-3">
-            RISK DISCLAIMER · {s.risk_warning}
+            PERINGATAN RISIKO · {s.risk_warning}
           </div>
         </div>
 
         <div className="col-span-12 lg:col-span-4 space-y-3">
-          <Panel title="STATUS UPDATE">
+          <Panel title="UBAH STATUS TRADE">
             <div className="p-3 grid grid-cols-2 gap-2">
               {[
                 { s: "Win", i: CheckCircle2, c: "text-[#00FF41] border-[#00FF41]/50" },
@@ -190,18 +188,18 @@ export default function Result() {
                   disabled={saving}
                   className={`border py-2 font-mono text-[10px] tracking-widest hover:bg-[#111] flex items-center justify-center gap-2 ${it.c} ${data.trade_status === it.s ? "bg-[#111]" : "bg-transparent"}`}
                 >
-                  <it.i className="w-3 h-3" /> {it.s.toUpperCase()}
+                  <it.i className="w-3 h-3" /> {STATUS_LABEL[it.s]}
                 </button>
               ))}
             </div>
           </Panel>
 
-          <Panel title="TRADER NOTES">
+          <Panel title="CATATAN TRADER">
             <div className="p-3 space-y-2">
               <textarea
                 data-testid="trade-notes"
                 value={notes} onChange={(e) => setNotes(e.target.value)}
-                rows={6} placeholder="What actually happened during this trade..."
+                rows={6} placeholder="Apa yang sebenarnya terjadi pada trade ini..."
                 className="w-full bg-[#0A0A0A] border border-[#333] text-zinc-100 font-mono text-xs px-2 py-1.5 rounded-none focus:border-[#FFB000] focus:outline-none"
               />
               <button
@@ -210,7 +208,7 @@ export default function Result() {
                 disabled={saving}
                 className="w-full border border-[#333] hover:border-[#FFB000] hover:text-[#FFB000] text-zinc-300 py-1.5 font-mono text-[10px] tracking-widest flex items-center justify-center gap-2"
               >
-                <Save className="w-3 h-3" /> SAVE NOTES
+                <Save className="w-3 h-3" /> SIMPAN CATATAN
               </button>
             </div>
           </Panel>
@@ -222,15 +220,9 @@ export default function Result() {
               disabled={saving}
               className="w-full bg-[#FF003C]/10 border border-[#FF003C] text-[#FF003C] py-2.5 font-mono text-[10px] tracking-[0.3em] font-bold hover:bg-[#FF003C]/20"
             >
-              RUN LOSS POST-MORTEM
+              JALANKAN POST-MORTEM
             </button>
           )}
-
-          <Panel title="INPUTS">
-            <pre className="p-3 text-[10px] text-zinc-500 font-mono whitespace-pre-wrap overflow-x-auto">
-{JSON.stringify(data.inputs, null, 2)}
-            </pre>
-          </Panel>
         </div>
       </div>
     </AppShell>
