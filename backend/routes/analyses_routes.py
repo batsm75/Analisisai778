@@ -15,6 +15,7 @@ from ai_service import (
     gemini_generate_setup, deepseek_verify,
     build_setup_prompt, build_loss_postmortem_prompt, gemini_generate_json,
 )
+from storage import upload_chart_b64
 
 router = APIRouter(prefix="/api/analyses", tags=["analyses"])
 
@@ -76,6 +77,13 @@ async def analyze_upload(payload: UploadRequest, user=Depends(get_current_user))
     verify = await deepseek_verify(raw, ctx)
     setup.verification_notes = verify.get("notes")
 
+    # Persist chart screenshots to Object Storage (best-effort)
+    chart_paths: list[str] = []
+    for b64 in payload.images_b64:
+        p = upload_chart_b64(user["user_id"], b64, ext="png")
+        if p:
+            chart_paths.append(p)
+
     record = AnalysisRecord(
         user_id=user["user_id"],
         market=payload.market,
@@ -83,6 +91,7 @@ async def analyze_upload(payload: UploadRequest, user=Depends(get_current_user))
         mode=payload.mode,
         source="upload",
         setup=setup,
+        chart_paths=chart_paths,
         inputs={
             "timeframes": payload.timeframes,
             "risk_percent": payload.risk_percent,

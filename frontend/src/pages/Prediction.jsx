@@ -6,6 +6,7 @@ import Confidence from "@/components/Confidence";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Send, MessageSquare } from "lucide-react";
+import EconomicCalendar from "@/components/EconomicCalendar";
 
 const CATS = [
   { k: "macro", l: "MACRO" },
@@ -100,12 +101,20 @@ export default function Prediction() {
         </div>
 
         <div className="col-span-12 lg:col-span-4">
-          <Panel title="ABOUT PREDICTION">
-            <div className="p-3 text-xs text-zinc-400 leading-relaxed space-y-2">
-              <p>ApexQuant queries Gemini with your question, categorized for context. Structured JSON output includes summary, market impact, sentiment, scenarios (base/bull/bear), and confidence.</p>
-              <p className="font-mono text-[10px] text-zinc-600 border-t border-[#222] pt-2">NOT FINANCIAL ADVICE. ANALYTICAL OPINION ONLY.</p>
+          <Panel title="ECONOMIC CALENDAR" right={<span className="text-zinc-600">TRADINGVIEW</span>}>
+            <div className="p-1 bg-[#0A0A0A]">
+              <EconomicCalendar height={520} />
             </div>
           </Panel>
+
+          <div className="mt-3">
+            <Panel title="ABOUT PREDICTION">
+              <div className="p-3 text-xs text-zinc-400 leading-relaxed space-y-2">
+                <p>ApexQuant queries Gemini with your question, categorized for context. Structured JSON output includes summary, market impact, sentiment, scenarios (base/bull/bear), and confidence.</p>
+                <p className="font-mono text-[10px] text-zinc-600 border-t border-[#222] pt-2">NOT FINANCIAL ADVICE. ANALYTICAL OPINION ONLY.</p>
+              </div>
+            </Panel>
+          </div>
         </div>
       </div>
     </AppShell>

@@ -3,7 +3,7 @@ import AppShell from "@/components/AppShell";
 import Panel from "@/components/Panel";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
-import { Save } from "lucide-react";
+import { Save, Send, Bot } from "lucide-react";
 
 const MODES = ["Scalping", "Intraday", "Swing"];
 const STYLES = ["Aggressive", "Balanced", "Standard"];
@@ -14,6 +14,7 @@ const METHOD_OPTS = ["SMC", "ICT", "PriceAction", "Wyckoff", "Elliott", "Volume 
 export default function Settings() {
   const [s, setS] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [testingTg, setTestingTg] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -33,6 +34,19 @@ export default function Settings() {
     } catch (e) {
       toast.error("Save failed", { description: e?.response?.data?.detail || e.message });
     } finally { setSaving(false); }
+  };
+
+  const sendTgTest = async () => {
+    if (!s.telegram_chat_id) { toast.error("Enter Telegram chat_id first"); return; }
+    setTestingTg(true);
+    try {
+      // save first to persist chat_id
+      await api.put("/settings", { telegram_chat_id: s.telegram_chat_id, telegram_alerts_enabled: s.telegram_alerts_enabled });
+      await api.post("/settings/telegram/test");
+      toast.success("Telegram test sent — check your chat");
+    } catch (e) {
+      toast.error("Telegram test failed", { description: e?.response?.data?.detail || e.message });
+    } finally { setTestingTg(false); }
   };
 
   if (!s) return <AppShell title="Settings" subtitle="CONFIG"><div className="panel p-12 text-center font-mono text-xs text-zinc-500 cursor-blink">LOADING CONFIG</div></AppShell>;
@@ -91,6 +105,57 @@ export default function Settings() {
                   >{m}</button>
                 );
               })}
+            </div>
+          </Panel>
+        </div>
+
+        <div className="col-span-12">
+          <Panel title="TELEGRAM ALERTS · TITAN MODE" right={<Bot className="w-3 h-3 text-[#FFB000]" />}>
+            <div className="p-3 space-y-3">
+              <div className="text-[11px] text-zinc-400 leading-relaxed">
+                Get instant pings when a <span className="text-[#FFB000] font-mono">Titan</span> scan surfaces a BUY/SELL signal ≥ your threshold on any of your <span className="font-mono">Favorite Pairs</span>. Alerts de-dupe per pair for 30 min.
+              </div>
+              <div className="flex flex-wrap gap-2 items-end">
+                <div className="flex-1 min-w-[240px]">
+                  <div className="font-mono text-[10px] text-zinc-500 tracking-widest mb-1">TELEGRAM CHAT ID</div>
+                  <input
+                    type="text"
+                    data-testid="telegram-chat-id"
+                    value={s.telegram_chat_id || ""}
+                    onChange={(e) => update("telegram_chat_id", e.target.value)}
+                    placeholder="e.g. 123456789 (from @userinfobot)"
+                    className="w-full bg-[#0A0A0A] border border-[#333] text-zinc-100 font-mono text-xs px-2 py-1.5 rounded-none focus:border-[#FFB000] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <div className="font-mono text-[10px] text-zinc-500 tracking-widest mb-1">THRESHOLD %</div>
+                  <input
+                    type="number" step="5" min="50" max="99"
+                    data-testid="telegram-threshold"
+                    value={s.telegram_alert_threshold ?? 80}
+                    onChange={(e) => update("telegram_alert_threshold", Number(e.target.value))}
+                    className="w-24 bg-[#0A0A0A] border border-[#333] text-zinc-100 font-mono text-xs px-2 py-1.5 rounded-none focus:border-[#FFB000] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <div className="font-mono text-[10px] text-zinc-500 tracking-widest mb-1">ENABLED</div>
+                  <button
+                    data-testid="telegram-toggle"
+                    onClick={() => update("telegram_alerts_enabled", !s.telegram_alerts_enabled)}
+                    className={`px-3 py-1.5 font-mono text-[10px] tracking-widest border ${s.telegram_alerts_enabled ? "border-[#00FF41] text-[#00FF41] bg-[#00FF41]/10" : "border-[#333] text-zinc-400"}`}
+                  >{s.telegram_alerts_enabled ? "ON" : "OFF"}</button>
+                </div>
+                <button
+                  data-testid="btn-telegram-test"
+                  onClick={sendTgTest} disabled={testingTg}
+                  className="px-3 py-1.5 font-mono text-[10px] tracking-widest border border-[#FFB000] text-[#FFB000] hover:bg-[#FFB000]/10 flex items-center gap-2"
+                >
+                  <Send className="w-3 h-3" /> {testingTg ? "SENDING…" : "SEND TEST"}
+                </button>
+              </div>
+              <div className="text-[10px] font-mono text-zinc-600 border-t border-[#222] pt-2 leading-relaxed">
+                To get your chat_id: message <span className="text-[#FFB000]">@userinfobot</span> on Telegram. Then start <span className="text-[#FFB000]">@ApexQuantAlertBot</span> once so it can DM you.
+              </div>
             </div>
           </Panel>
         </div>

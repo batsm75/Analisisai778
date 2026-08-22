@@ -7,6 +7,8 @@ import Confidence from "@/components/Confidence";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, XCircle, Minus, Clock, Save } from "lucide-react";
+import TradingViewChart from "@/components/TradingViewChart";
+import ChartImage from "@/components/ChartImage";
 
 export default function Result() {
   const { id } = useParams();
@@ -95,6 +97,22 @@ export default function Result() {
               </div>
             </div>
           </Panel>
+
+          <Panel title={`LIVE CHART · ${data.pair} (TRADINGVIEW)`}>
+            <div className="p-1 bg-[#0A0A0A]">
+              <TradingViewChart market={data.market} pair={data.pair} interval={data.mode === "Scalping" ? "15" : data.mode === "Swing" ? "240" : "60"} height={440} />
+            </div>
+          </Panel>
+
+          {data.chart_paths && data.chart_paths.length > 0 && (
+            <Panel title="UPLOADED CHART REFERENCES">
+              <div className="p-3 grid grid-cols-1 sm:grid-cols-3 gap-2" data-testid="uploaded-charts">
+                {data.chart_paths.map((p, i) => (
+                  <ChartImage key={i} path={p} alt={`chart-${i + 1}`} className="w-full aspect-video object-cover border border-[#222]" />
+                ))}
+              </div>
+            </Panel>
+          )}
 
           <Panel title="ENTRY / STOP / TARGETS">
             <div className="p-3">

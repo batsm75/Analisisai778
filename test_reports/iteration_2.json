@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 2 backend testing focused on NEW features (Telegram alerts, Object Storage chart persistence, /api/files download route) + regression sanity. Created /app/backend/tests/test_new_features.py with 15 tests — ALL 15 PASS (100%). Verified: (1) PUT /api/settings accepts telegram_chat_id/telegram_alerts_enabled/telegram_alert_threshold and GET returns them; (2) POST /api/settings/telegram/test returns 400 when no chat_id, 502 when bogus chat_id (backend logs confirm Telegram API returned 400 'chat not found', mapped to 502); (3) POST /api/analyses/upload persists images to Object Storage and returns chart_paths=['apexquant/charts/{user_id}/{uuid}.png']; (4) GET /api/analyses/{id} includes chart_paths; (5) /api/files enforces auth (401), cross-user block (403), 404 for missing objects, and 200 with image/png Content-Type + PNG magic bytes for the happy path; (6) /api/dashboard/signals?mode=Titan with telegram_alerts_enabled=true and bogus chat_id still returns 200 (Telegram dispatch is non-blocking).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "telegram_service._md_escape", "issue": "Backslash '\\\\' is included at the END of the escape-char loop, so previously-escaped chars (e.g. '\\\\+') get their leading backslash re-escaped to '\\\\\\\\+', producing invalid MarkdownV2. Backend log confirms: 'Telegram send failed 400: can\\'t parse entities: Character \\'+\\' is reserved and must be escaped with the preceding \\\\'. Fix: escape '\\\\' FIRST, then the other reserved chars. Titan-mode alerts to real users will fail today."},
+      {"endpoint": "/api/files/{path}", "issue": "Uses raw Cookie header parsing (splits on ';' then 'session_token='). Works but brittle; consider FastAPI's Cookie(...) dependency for correctness across quoted/attribute variants."},
+      {"endpoint": "storage.get_bytes", "issue": "Object storage returns HTTP 500 (not 404) for missing objects; wrapper correctly maps to None → API 404, but relies on the 500 pathway. If upstream ever returns a proper 404, only the retry branch handles it. Minor resilience concern."},
+      {"endpoint": "/api/settings/telegram/test", "issue": "On 502 response, the ingress strips the JSON body — clients see status 502 with empty body. Not a backend bug per se, but frontend must not rely on parsing detail from 5xx responses."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_new_features.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iter2_results.xml"
+  ],
+  "action_items": [
+    "Fix telegram_service._md_escape: escape backslash FIRST, then the other MarkdownV2 reserved chars, otherwise Titan alerts to real chat_ids will 400 (Bad Request: can\\'t parse entities). Reproduced in backend logs during test_dashboard_signals_titan_with_telegram."
+  ],
+  "critical_code_review_comments": [
+    "_md_escape ordering bug (see action_items) — user-facing Titan alerts are effectively broken for messages containing any escaped char.",
+    "files_routes.py: manual Cookie header parsing should use fastapi.Cookie; also, path validation could reject '..' segments explicitly (currently mitigated by requiring parts[0]=='apexquant' and parts[2]==user_id).",
+    "storage.py uses synchronous `requests` inside async FastAPI handlers (upload_chart_b64 called from analyses/upload, get_bytes called from files route) — blocks the event loop for up to 120s on put_bytes. Should use httpx.AsyncClient or run_in_executor.",
+    "settings_routes.PUT: sending telegram_chat_id='' passes the `is not None` filter and overwrites the stored chat_id with empty string (which is then treated as 'not configured' downstream). Works, but consider trimming and treating '' as clear.",
+    "maybe_dispatch_alerts dedup cache is in-process memory — won't work across worker/pod replicas; same limitation noted in iter1 for _signal_cache."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_new_features.py (created)"
+  ],
+  "success_rate": {"backend": "100% (15/15 on new-feature suite)", "frontend": "not tested"},
+  "test_credentials": "Cookie session_token=test_session_apexquant_2026 for user_id=test-user-apex. Re-seeded at start of this iteration via mongosh (test_database.users + test_database.user_sessions upsert).",
+  "seed_data_creation": "Re-seeded test user + session at start. Suite does NOT run the logout test, so session remains valid after this iteration.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "New-feature suite lives at /app/backend/tests/test_new_features.py (15 tests, ~55s runtime, uses gemini upload path so needs AI_TIMEOUT=180). Iteration-1 suite at /app/backend/tests/backend_test.py is still valid but ends with a logout test that clears the session — re-seed via mongosh block in /app/memory/test_credentials.md before rerunning. Telegram MarkdownV2 escape bug (_md_escape) will cause visible Telegram 400 in logs during Titan tests but does NOT fail HTTP tests because dispatch is best-effort. Object Storage integration works end-to-end (upload + download + 401/403/404 auth checks all green).",
+  "rca of the issue": "Telegram alerts silently fail for real users because telegram_service._md_escape iterates the escape-char set with backslash listed LAST. When the input contains any reserved char (e.g. '+'), the loop first replaces '+' → '\\+', then later replaces '\\' → '\\\\', turning '\\+' into '\\\\+'. Telegram parses '\\\\' as a literal backslash and then sees an unescaped '+', returning 400 'Character \\'+\\' is reserved and must be escaped'. Fix: process backslash BEFORE all other characters (e.g. reorder the loop or use str.translate with a table)."
+}

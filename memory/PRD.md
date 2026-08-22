@@ -31,14 +31,16 @@ Web app analisis trading berbasis AI untuk trader crypto futures dan forex, yang
 - ✅ Sidebar layout with ticker marquee + market session bar + terminal footer
 - ✅ Dashboard: signal cards, filters (market/signal/min-confidence), Pulse/Momentum/Titan modes, session + killzones tracker, auto-refresh every 90s, in-memory 90s cache
 - ✅ AI Analyze page: Upload Chart (3 slots, timeframe picker per slot) + Live Data mode (timeframe select), full parameter panel (mode/risk/leverage/RR/TP/persona/methods)
-- ✅ Result page: Bias, R:R, confidence bar, entry/SL/TP table, market structure, technical + fundamental context, invalidation, DeepSeek verification notes, status buttons (Win/Loss/BE/Pending), notes editor, loss post-mortem generator
-- ✅ Prediction page: category tabs (macro/geo/finance/sentiment), question input, structured Gemini output (summary/impact/sentiment/assets/scenarios/confidence), prediction history
+- ✅ Result page: Bias, R:R, confidence bar, entry/SL/TP table, market structure, technical + fundamental context, invalidation, DeepSeek verification notes, status buttons (Win/Loss/BE/Pending), notes editor, loss post-mortem generator, **TradingView Advanced Chart embed**, **uploaded chart references pulled from Object Storage**
+- ✅ Prediction page: category tabs (macro/geo/finance/sentiment), question input, structured Gemini output, **TradingView Economic Calendar sidebar**, prediction history
 - ✅ History page: filter chips (status/market/mode), performance stats (win_rate/per-mode/totals), table with view/delete actions
-- ✅ Settings page: trading defaults, AI persona, dashboard mode, analysis methods, favorite pairs, refresh interval
-- ✅ Backend routes /api/{auth,settings,analyses,history,dashboard,predictions,market}
+- ✅ Settings page: trading defaults, AI persona, dashboard mode, analysis methods, favorite pairs, refresh interval, **Telegram Alerts config (chat_id + threshold + on/off + test button)**
+- ✅ Backend routes /api/{auth,settings,analyses,history,dashboard,predictions,market,files} + /api/settings/telegram/test
 - ✅ Indicators: EMA(20/50/200), RSI14, ATR14, MACD(12/26/9)
 - ✅ Provider adapters with Binance → Bitget V2 fallback, TwelveData for FX, Sosovalue (BTC/ETH) optional
-- ✅ All 18 backend tests passing (100%)
+- ✅ **Emergent Object Storage integration** for chart screenshot persistence (via /api/files/{path})
+- ✅ **Telegram Bot alerts** for Titan-mode BUY/SELL signals ≥ threshold on user's favorite pairs (30-min dedup per pair)
+- ✅ All backend tests passing: 18/18 iter1 + 15/15 iter2 (100%)
 
 ## Prioritized Backlog
 ### P0

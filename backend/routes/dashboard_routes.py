@@ -12,6 +12,7 @@ from providers.market_data import (
 )
 from indicators import compute_all
 from ai_service import gemini_generate_json, build_scan_prompt
+from telegram_service import maybe_dispatch_alerts
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -98,6 +99,22 @@ async def get_signals(
     # persist a snapshot (background but let's just await, small write)
     if merged:
         await db.market_signals.insert_many([dict(m, cache_key=cache_key) for m in merged])
+
+    # Dispatch Telegram alerts for Titan-mode high-conviction signals
+    try:
+        settings_doc = await db.user_settings.find_one({"user_id": user["user_id"]}, {"_id": 0})
+        if settings_doc and settings_doc.get("telegram_alerts_enabled") and settings_doc.get("telegram_chat_id"):
+            await maybe_dispatch_alerts(
+                user_id=user["user_id"],
+                chat_id=settings_doc.get("telegram_chat_id"),
+                enabled=True,
+                threshold=int(settings_doc.get("telegram_alert_threshold", 80)),
+                favorite_pairs=settings_doc.get("favorite_pairs", []) or [],
+                signals=merged,
+                mode=mode,
+            )
+    except Exception:
+        pass
 
     return _filter_signals(merged, min_confidence, signal_type, limit)
 

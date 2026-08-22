@@ -39,6 +39,9 @@ class UserSettings(BaseModel):
     analysis_methods: List[str] = Field(default_factory=lambda: ["SMC", "ICT", "PriceAction"])
     favorite_pairs: List[str] = Field(default_factory=lambda: ["BTCUSDT", "ETHUSDT", "EURUSD", "XAUUSD"])
     refresh_interval_sec: int = 60
+    telegram_chat_id: Optional[str] = None
+    telegram_alerts_enabled: bool = False
+    telegram_alert_threshold: int = 80
     updated_at: str = Field(default_factory=now_iso)
 
 
@@ -54,6 +57,9 @@ class SettingsUpdate(BaseModel):
     analysis_methods: Optional[List[str]] = None
     favorite_pairs: Optional[List[str]] = None
     refresh_interval_sec: Optional[int] = None
+    telegram_chat_id: Optional[str] = None
+    telegram_alerts_enabled: Optional[bool] = None
+    telegram_alert_threshold: Optional[int] = None
 
 
 class TakeProfit(BaseModel):
@@ -88,6 +94,7 @@ class AnalysisRecord(BaseModel):
     trade_status: Literal["Win", "Loss", "BreakEven", "Pending"] = "Pending"
     setup: TradingSetup
     inputs: Dict[str, Any] = Field(default_factory=dict)
+    chart_paths: List[str] = Field(default_factory=list)
     notes: Optional[str] = None
     loss_postmortem: Optional[str] = None
     created_at: str = Field(default_factory=now_iso)
