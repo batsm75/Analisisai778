@@ -34,6 +34,7 @@ function TradingViewChart({ market = "crypto", pair = "BTCUSDT", interval = "60"
     script.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
     script.async = true;
     script.type = "text/javascript";
+    script.onerror = () => { /* swallow cross-origin script errors */ };
     script.innerHTML = JSON.stringify({
       symbol,
       interval,

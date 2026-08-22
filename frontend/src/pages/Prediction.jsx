@@ -94,9 +94,15 @@ export default function Prediction() {
 
           <div className="space-y-2">
             <div className="font-mono text-[10px] text-zinc-500 tracking-widest px-1">PREVIOUS ANALYSES</div>
-            {history.length === 0 ? (
-              <div className="panel p-8 text-center font-mono text-xs text-zinc-500">NO PRIOR PREDICTIONS</div>
-            ) : history.map((r) => <PredictionCard key={r.prediction_id} rec={r} />)}
+            {(() => {
+              const previous = current
+                ? history.filter((x) => x.prediction_id !== current.prediction_id)
+                : history;
+              if (previous.length === 0) {
+                return <div className="panel p-8 text-center font-mono text-xs text-zinc-500">NO PRIOR PREDICTIONS</div>;
+              }
+              return previous.map((r) => <PredictionCard key={r.prediction_id} rec={r} />);
+            })()}
           </div>
         </div>
 

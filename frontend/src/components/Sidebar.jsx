@@ -14,7 +14,7 @@ const items = [
 export default function Sidebar() {
   const { user, logout } = useAuth();
   return (
-    <aside className="w-56 shrink-0 h-full bg-[#050505] border-r border-[#222] flex flex-col" data-testid="sidebar">
+    <aside className="hidden md:flex w-56 shrink-0 h-full bg-[#050505] border-r border-[#222] flex-col" data-testid="sidebar">
       <Link to="/dashboard" className="px-4 py-4 border-b border-[#222] flex items-center gap-2 group">
         <Terminal className="w-5 h-5 text-[#FFB000]" strokeWidth={1.5} />
         <div className="leading-tight">

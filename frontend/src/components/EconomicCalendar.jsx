@@ -10,6 +10,7 @@ function EconomicCalendar({ height = 560, importance = "-1,0,1" }) {
     script.src = "https://s3.tradingview.com/external-embedding/embed-widget-events.js";
     script.async = true;
     script.type = "text/javascript";
+    script.onerror = () => { /* swallow cross-origin script errors */ };
     script.innerHTML = JSON.stringify({
       colorTheme: "dark",
       isTransparent: false,

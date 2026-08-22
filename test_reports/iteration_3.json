@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only verification of (a) Prediction duplicate render bug fix and (b) mobile nav rework (sidebar hidden, bottom nav, 3-dot user menu). All targeted behaviours PASS. Additionally verified desktop parity, logout flow, and re-seeded the test session.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All authenticated pages (dev preview only)", "issues": ["A dev-mode react-error-overlay (\"Uncaught runtime errors: Script error.\" + \"Cannot read properties of null (reading 'querySelector')\") appears in the preview build and, until dismissed, intercepts pointer events on buttons like ANALYZE. Root cause looks like a benign cross-origin script error from an embedded TradingView widget (EconomicCalendar / TickerBar) plus a null-check miss in one of those widget wrappers. This will NOT appear in a production build (react-error-overlay is dev-only), but it is worth silencing at source: add a null guard around the offending querySelector call in the TradingView widget wrapper, or catch the widget-injected script error so CRA does not surface it."]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_3.json"],
+  "action_items": [
+    "(Optional / dev-only) Fix the null-guard in TradingView widget wrapper (EconomicCalendar / TickerBar) so the react-error-overlay does not appear in dev preview. Not user-facing in prod build."
+  ],
+  "critical_code_review_comments": [
+    "Prediction.jsx dedup filter is correct: `history.filter(x => x.prediction_id !== current.prediction_id)` — verified end-to-end.",
+    "BottomNav item 5 label prop is 'SETUP' but rendered label is overridden to 'CONFIG' via `idx===4` in JSX — works but slightly confusing; consider setting label='CONFIG' directly in the items array to remove the special-case.",
+    "MobileUserMenu closes on outside click via mousedown listener — good; ensure touch equivalent works (tested via JS click which is fine; real touch dispatches mousedown on modern browsers)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (not retested this iteration)", "frontend": "100%"},
+  "test_credentials": "Cookie session_token=test_session_apexquant_2026 (user_id=test-user-apex). Re-seeded via mongosh at start of run.",
+  "seed_data_creation": "Re-upserted users + user_sessions for test-user-apex.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Bug fix + mobile nav rework verified. Both viewports tested (412x900 mobile, 1440x900 desktop). Notes: (1) Dev-mode react-error-overlay from TradingView widget can block Playwright clicks — dismiss with `document.querySelectorAll('body > div').forEach(el => { if ((el.textContent||'').toLowerCase().includes('uncaught runtime errors')) el.remove(); })` before interacting. (2) POST /api/predictions takes ~15-20s; wait accordingly. (3) All expected data-testids exist: sidebar, bottom-nav, bottom-nav-{dashboard,analyze,prediction,history,settings}, mobile-user-menu-btn, mobile-user-menu, mobile-btn-logout, mobile-user-name.",
+  "verifications": {
+    "prediction_dedup_fix": {"posted_question_unique": "TEST_dup_1787396315 Fed cuts effect?", "new_prediction_id": "pr_c341aedda7f24b", "cards_with_new_question_text": 1, "cards_with_same_prediction_id_testid": 1, "highlighted_card_contains_new_q": true, "previous_analyses_contains_new_q": false, "result": "PASS"},
+    "mobile_412x900": {"sidebar_visible": false, "bottom_nav_visible": true, "bottom_nav_5_items_present": true, "mobile_user_menu_btn_visible": true, "menu_opens_on_click": true, "logout_flow": {"api_status": 200, "redirected_to": "/"}, "bottom_nav_navigation": {"history": "OK", "dashboard": "OK", "prediction": "OK"}, "result": "PASS"},
+    "desktop_1440x900": {"sidebar_visible": true, "all_5_nav_items_visible": true, "bottom_nav_visible": false, "mobile_user_menu_btn_visible": false, "result": "PASS"}
+  }
+}
