@@ -1,0 +1,142 @@
+{
+  "theme": "dark",
+  "archetype": "SWISS & HIGH-CONTRAST / RETRO-FUTURISM HYBRID (Bloomberg Terminal Inspired)",
+  "typography": {
+    "headings": {
+      "family": "Chivo",
+      "weights": ["400", "700", "900"],
+      "usage": "Page titles, widget headers, primary navigation. Adds a structured, geometric, slightly brutalist look."
+    },
+    "ui_labels": {
+      "family": "Chivo",
+      "weights": ["400", "600"],
+      "usage": "Buttons, form labels, small UI text."
+    },
+    "data_numbers": {
+      "family": "JetBrains Mono",
+      "weights": ["400", "500", "700"],
+      "usage": "CRITICAL: All numbers, tickers, prices, signal tags, AI confidence scores, table data. Must use tabular-nums."
+    },
+    "scale": {
+      "h1": "text-2xl font-bold tracking-tight",
+      "h2": "text-lg font-bold tracking-tight",
+      "h3": "text-base font-semibold",
+      "body": "text-sm",
+      "data_large": "text-xl font-mono",
+      "data_medium": "text-sm font-mono",
+      "data_small": "text-xs font-mono tracking-tight uppercase"
+    }
+  },
+  "colors": {
+    "background": {
+      "base": "#050505",
+      "panel": "#111111",
+      "panel_hover": "#1A1A1A",
+      "border": "#222222",
+      "border_active": "rgba(255, 176, 0, 0.5)"
+    },
+    "accent": {
+      "bloomberg_amber": "#FFB000",
+      "amber_dim": "rgba(255, 176, 0, 0.15)",
+      "gold": "#D4AF37"
+    },
+    "signals": {
+      "buy": "#00FF41",
+      "buy_dim": "rgba(0, 255, 65, 0.15)",
+      "sell": "#FF003C",
+      "sell_dim": "rgba(255, 0, 60, 0.15)",
+      "neutral": "#888888",
+      "neutral_dim": "rgba(136, 136, 136, 0.15)"
+    },
+    "text": {
+      "primary": "#E4E4E7",
+      "secondary": "#A1A1AA",
+      "muted": "#52525B",
+      "inverse": "#050505"
+    }
+  },
+  "visual_enhancers": {
+    "borders": "Strict 1px borders everywhere (`border-zinc-800` or `border-[#222222]`).",
+    "border_radius": "Almost non-existent. Use `rounded-none` or max `rounded-sm` (2px) to maintain institutional rigidity.",
+    "shadows": "No soft shadows. Use harsh drop-shadows only when elements overlap (like dropdowns) or subtle inner glows (`shadow-[inset_0_0_10px_rgba(255,176,0,0.05)]`) for active states.",
+    "textures": "Flat, pure colors. No generic gradients.",
+    "states": {
+      "hover": "Slightly lighter background (`bg-[#1A1A1A]`) or crisp amber border.",
+      "focus": "Sharp 1px amber outline (`ring-1 ring-[#FFB000] ring-offset-0 ring-offset-black`)."
+    }
+  },
+  "component_guidance": {
+    "cards": {
+      "style": "Flat panel, `bg-[#111111]`, `border border-[#222]`, `rounded-sm`. Dense padding (`p-3` or `p-4`).",
+      "header": "Small, uppercase font-mono title with a 1px bottom border separating it from the content."
+    },
+    "buttons": {
+      "primary": "`bg-[#FFB000] text-black hover:bg-[#D4AF37] font-semibold rounded-none px-4 py-2 transition-colors`",
+      "secondary": "`bg-transparent border border-[#333] text-zinc-300 hover:border-[#FFB000] hover:text-[#FFB000] rounded-none`",
+      "signal_buy": "`bg-transparent border border-[#00FF41] text-[#00FF41] hover:bg-[#00FF41]/10`"
+    },
+    "badges": {
+      "style": "Rectangular, uppercase mono font, highly saturated borders with transparent or slightly tinted backgrounds (`bg-[#00FF41]/10 border border-[#00FF41] text-[#00FF41]`)."
+    },
+    "tables": {
+      "style": "Dense tabular layout. `text-xs font-mono`, 1px borders between rows (`border-b border-[#222]`). No row hover backgrounds unless interactive.",
+      "headers": "Muted gray uppercase text, sticky top."
+    },
+    "inputs": {
+      "style": "`bg-[#0A0A0A] border border-[#333] text-zinc-100 rounded-none focus:border-[#FFB000] focus:ring-1 focus:ring-[#FFB000] transition-none px-3 py-1.5`."
+    }
+  },
+  "grids": {
+    "dashboard_mode": "High Density Grid (Mode B). Use `gap-2` or `gap-4` maximum.",
+    "columns": "Standard 12-column logic, but panels should stretch `h-full` to eliminate jagged bottom edges.",
+    "alignment": "Optical alignment. Data columns right-aligned. Labels left-aligned."
+  },
+  "layouts": {
+    "app_shell": "Full height `h-screen` overflow-hidden layout.",
+    "sidebar": "Fixed left rail, `w-16` or `w-64` (collapsible). Darkest background `bg-[#050505]`, solid right border. Active item highlighted with an amber left-border (`border-l-2 border-[#FFB000]`).",
+    "top_bar": "Ticker marquee or session tracker. `h-10 border-b border-[#222] bg-[#0A0A0A] flex items-center`.",
+    "main_content": "Scrollable Y-axis `bg-[#0A0A0A] p-4 space-y-4`.",
+    "market_insider": "Grid of signal cards (3-4 columns). Pulse/Momentum toggles at top right.",
+    "ai_setup": "Split view. Left: Chart Upload (3 slots) or Live Data Selector. Right: Matrix-style loading area that reveals structured AI output (Gemini+DeepSeek tags)."
+  },
+  "motion": {
+    "speed": "Fast and snappy. Standard transitions `duration-100` or `duration-150`.",
+    "ai_loading": "Terminal 'typing' effect. Blinking cursor (`animate-pulse`). Decoded text effect for analysis results.",
+    "marquee": "Slow linear infinite scroll for top/bottom financial tickers.",
+    "page_transitions": "None or extremely subtle fade. Traders hate lag."
+  },
+  "accessibility": {
+    "contrast": "Extremely high. Test text against `#050505`. Buy/Sell colors are fully saturated to ensure visibility.",
+    "focus": "Keyboard navigation is crucial for power users. Every interactive element must have a visible focus ring.",
+    "disclaimer": "Risk disclaimer must be visible at bottom of specific AI output screens, styled in `text-zinc-500 text-xs`."
+  },
+  "media": {
+    "images_required": false,
+    "image_urls": [
+      {
+        "url": "https://images.pexels.com/photos/30309058/pexels-photo-30309058.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "category": "hero_background_optional",
+        "description": "High-tech trading setup. Use ONLY if a landing/login page is built. Overlay with `bg-black/80`."
+      }
+    ],
+    "icons": "Phosphor Icons (`@phosphor-icons/react`) using `weight=\"bold\"` or `weight=\"regular\"` for a structured look."
+  },
+  "libraries": {
+    "charts": "TradingView Advanced Chart Widget (via embed/iframe or lightweight-charts wrapper). Recharts for internal mini-sparklines in History table.",
+    "ui_components": "Shadcn UI (heavily restyled to remove all rounded corners and soft shadows).",
+    "motion": "Framer Motion (for AI text reveal only).",
+    "toasts": "Sonner (styled as terminal system alerts: square, dark, amber/green/red borders).",
+    "icons": "@phosphor-icons/react or lucide-react (use geometric icons).",
+    "utilities": "react-fast-marquee (for tickers)."
+  },
+  "instructions_to_main_agent": {
+    "step_1": "Initialize Tailwind config with the exact color hexes provided (bloomberg_amber, buy/sell signals). Extend font-family to include Chivo (sans) and JetBrains Mono (mono).",
+    "step_2": "Build the Application Shell: Sidebar (fixed), Top Ticker Bar (marquee), Main Canvas. Use `bg-[#050505]` for base.",
+    "step_3": "Implement Google Auth UI on login page (minimalist terminal prompt style).",
+    "step_4": "Develop AI Trading Setup page: include a 3-image upload zone (sharp dashed borders) and an AI result panel that simulates typing text.",
+    "step_5": "Develop Market Insider Dashboard: batch grid of signal cards with prominent monospace Buy/Sell/Neutral badges.",
+    "step_6": "Develop Prediction/News and History Table views ensuring strict tabular alignment.",
+    "step_7": "Strip all generic Vercel/SaaS fluff from Shadcn components. Remove `rounded-md`, drop shadows, and soft grays. Enforce 1px `#222` borders."
+  },
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": "1. NEVER use generic SaaS soft shadows or rounded corners. This is a TRADING TERMINAL. Use `rounded-none` or `rounded-sm`. 2. All numbers, metrics, and tags MUST use `font-mono`. 3. Rely heavily on 1px borders (`border-[#222222]`) to create layout structure. 4. Do not use generic full-screen gradients. 5. Include `data-testid` on all interactive elements. 6. The UI must feel instantly responsive, dense, and data-heavy."
+}

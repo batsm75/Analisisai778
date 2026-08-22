@@ -1,0 +1,42 @@
+{
+  "summary": "Backend-only testing for ApexQuant Elite FX & Futures Terminal. Created pytest suite (/app/backend/tests/backend_test.py) covering 18 tests across auth, settings, market, dashboard, analyses (live + upload), history, predictions, and logout. All 18 tests PASSED (100%) after fixing a critical market-data bug: Bitget V1 klines API is decommissioned AND Binance is geo-blocked from the container (HTTP 451), which caused /api/analyses/live to fail with 502. Migrated Bitget fallback to V2 endpoint and added Bitget ticker fallback for crypto quotes when Binance is blocked.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/analyses/live (crypto)", "issue": "Binance fapi returns HTTP 451 (geo-blocked from container region). Now falls back to Bitget V2 (fixed) but if Bitget latency/rate-limits, primary path is dead. Consider adding another provider or CoinGecko."},
+      {"endpoint": "providers/market_data.py", "issue": "get_candles/get_quote silently swallow provider exceptions with bare `except Exception: pass` - no logging makes it hard to diagnose provider outages in prod."},
+      {"endpoint": "/api/dashboard/signals", "issue": "Persists ALL generated signals into MongoDB on every call (db.market_signals.insert_many) even when cache-miss - can grow unbounded. Add TTL index or cap collection size."},
+      {"endpoint": "/api/auth/google", "issue": "Uses upsert on session_token but sets `created_at=now_iso()` even for existing sessions (should be $setOnInsert)."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Consider using CoinGecko or an unblocked crypto data source as an additional fallback since Binance is geo-blocked (HTTP 451) in the current cluster region. Currently we rely on Bitget V2 (works) but a single point of failure remains.",
+    "Add TTL index on db.market_signals to prevent unbounded growth from /api/dashboard/signals persistence.",
+    "Replace bare `except Exception: pass` in market_data.get_quote/get_candles with `logger.warning` so provider failures are diagnosable.",
+    "Session upsert in /api/auth/google should use $setOnInsert for created_at."
+  ],
+  "critical_code_review_comments": [
+    "market_data.py bitget_klines pointed at decommissioned V1 endpoint (BTCUSDT_UMCBL / /api/mix/v1) - FIXED by testing agent to V2 (/api/v2/mix/market/candles with productType=USDT-FUTURES).",
+    "market_data.get_quote had no crypto fallback beyond Binance; when Binance is geo-blocked, crypto quote fell through to TwelveData which does not support Binance perpetual symbols like BTCUSDT reliably. Added bitget_ticker fallback (FIXED).",
+    "Silent exception swallowing across market providers - low observability.",
+    "dashboard_routes _signal_cache is a process-local dict - won't work across workers/pods; safe for single-instance but not scalable.",
+    "No rate limiting on AI endpoints (/api/analyses/live, /api/predictions, /api/dashboard/signals) - could burn LLM credits.",
+    "auth.py logout: cookie deletion sets samesite='none', secure=True which is fine for prod, but no CSRF protection on state-changing endpoints."
+  ],
+  "updated_files": [
+    "/app/backend/providers/market_data.py",
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "not tested"},
+  "test_credentials": "Cookie session_token=test_session_apexquant_2026 for user_id=test-user-apex (seeded in mongo test_database per /app/memory/test_credentials.md).",
+  "seed_data_creation": "Seeded test user + session via mongosh at the start; re-seeded after the logout test (which deletes the session). If next testing agent starts fresh, re-run the mongosh block from /app/memory/test_credentials.md.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 18 backend endpoints pass end-to-end via the external REACT_APP_BACKEND_URL. Backend AI flows (Gemini + DeepSeek verify) work but are slow (~15-25s for /live, ~15s for /predictions, ~20s for /dashboard/signals). Use timeout>=120s. IMPORTANT: Binance fapi is HTTP 451 geo-blocked from this cluster - all crypto candle/quote fetches now go through the Bitget V2 fallback that was fixed in this iteration. If Bitget also fails, add another provider. The test file already handles the logout side-effect by placing test_zzz_logout last and re-seeding is required after running the suite (mongosh command in test_credentials.md).",
+  "rca of the issue": "RCA of /api/analyses/live 502: (1) binance_klines called https://fapi.binance.com which returned HTTP 451 'Service unavailable from a restricted location' due to container egress region. (2) Fallback bitget_klines called https://api.bitget.com/api/mix/v1/market/candles which now returns {\"code\":\"30032\",\"msg\":\"The V1 API has been decommissioned\"} (HTTP 400). Both providers failed so the /live route raised HTTPException(502, 'Failed to fetch market data'). MITIGATION: Migrated bitget_klines to Bitget V2 (/api/v2/mix/market/candles with productType=USDT-FUTURES) and added bitget_ticker as crypto quote fallback. Retested - live analysis passes."
+}

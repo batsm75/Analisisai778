@@ -1,0 +1,2 @@
+/* Reset for App-header from CRA; ApexQuant uses index.css only */
+.App { min-height: 100vh; background: #050505; color: #E4E4E7; }
