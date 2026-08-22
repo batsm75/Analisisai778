@@ -73,9 +73,6 @@ async def analyze_upload(payload: UploadRequest, user=Depends(get_current_user))
         raise HTTPException(502, f"AI generation failed: {str(e)[:200]}")
 
     setup = _normalize_setup(raw)
-    ctx = f"Market={payload.market} Pair={payload.pair} Mode={payload.mode} RR={payload.rr_ratio}"
-    verify = await deepseek_verify(raw, ctx)
-    setup.verification_notes = verify.get("notes")
 
     # Persist chart screenshots to Object Storage (best-effort)
     chart_paths: list[str] = []
@@ -143,9 +140,6 @@ async def analyze_live(payload: LiveRequest, user=Depends(get_current_user)):
         raise HTTPException(502, f"AI generation failed: {str(e)[:200]}")
 
     setup = _normalize_setup(raw)
-    ctx = f"Live indicators={json.dumps(indicators)[:500]}"
-    verify = await deepseek_verify(raw, ctx)
-    setup.verification_notes = verify.get("notes")
 
     record = AnalysisRecord(
         user_id=user["user_id"],
