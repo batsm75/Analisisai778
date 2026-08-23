@@ -32,6 +32,8 @@ export default function Analyze() {
   const [cfg, setCfg] = useState(DEFAULT_CFG);
   const [images, setImages] = useState([]); // {b64, name}
   const [generating, setGenerating] = useState(false);
+  const [phase, setPhase] = useState("");
+  const [elapsed, setElapsed] = useState(0);
 
   const tfs = MODE_TFS[cfg.mode] || MODE_TFS.Intraday;
 
@@ -101,10 +103,36 @@ export default function Analyze() {
     analysis_methods: cfg.methods,
   };
 
+  const waitForJob = async (jobId) => {
+    const started = Date.now();
+    const MAX_MS = 6 * 60 * 1000;
+    // polling tiap 3 detik sampai job selesai (menghindari timeout proxy/Cloudflare)
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      await new Promise((r) => setTimeout(r, 3000));
+      setElapsed(Math.round((Date.now() - started) / 1000));
+      let job;
+      try {
+        const s = await api.get(`/analyses/job/${jobId}`);
+        job = s.data;
+      } catch (e) {
+        if (Date.now() - started > MAX_MS) throw e;
+        continue; // jaringan sesaat: coba lagi
+      }
+      setPhase(job.status === "running" ? "MENJALANKAN ANALISIS AI" : "MENUNGGU ANTRIAN");
+      if (job.status === "done" && job.analysis_id) return job.analysis_id;
+      if (job.status === "error") throw new Error(job.error || "Analisis gagal");
+      if (Date.now() - started > MAX_MS) throw new Error("Analisis terlalu lama, silakan coba lagi");
+    }
+  };
+
   const generate = async () => {
     if (!pair) { toast.error("Pilih pair terlebih dahulu"); return; }
+    setElapsed(0);
+    setPhase("MENGIRIM PERMINTAAN");
     setGenerating(true);
     try {
+      let jobId;
       if (source === "upload") {
         const picked = images.map((img, i) => ({ img, tf: tfs[i] })).filter((x) => x.img);
         if (picked.length === 0) { toast.error("Unggah minimal 1 chart"); setGenerating(false); return; }
@@ -113,17 +141,19 @@ export default function Analyze() {
           images_b64: picked.map((x) => x.img.b64),
           timeframes: picked.map((x) => x.tf),
         });
-        toast.success("Setup berhasil dibuat");
-        nav(`/result/${r.data.analysis_id}`);
+        jobId = r.data.job_id;
       } else {
         const r = await api.post("/analyses/live", commonPayload);
-        toast.success("Setup live berhasil dibuat");
-        nav(`/result/${r.data.analysis_id}`);
+        jobId = r.data.job_id;
       }
+      const analysisId = await waitForJob(jobId);
+      toast.success("Setup berhasil dibuat");
+      nav(`/result/${analysisId}`);
     } catch (e) {
       toast.error("Analisis gagal", { description: e?.response?.data?.detail || e.message });
     } finally {
       setGenerating(false);
+      setPhase("");
     }
   };
 
@@ -273,12 +303,13 @@ export default function Analyze() {
           </div>
 
           {generating && (
-            <Panel title="PIPELINE AI">
-              <div className="p-3 space-y-1 font-mono text-[11px] text-zinc-400">
+            <Panel title="PIPELINE AI" right={<span className="text-zinc-500">{elapsed}s</span>}>
+              <div className="p-3 space-y-1 font-mono text-[11px] text-zinc-400" data-testid="ai-pipeline">
                 <div className="type-line">&gt; MENGAMBIL DATA {tfs.join(" / ")}…</div>
-                <div className="type-line" style={{ animationDelay: "1.4s" }}>&gt; MENGIRIM KE GEMINI 2.5 PRO…</div>
+                <div className="type-line" style={{ animationDelay: "1.4s" }}>&gt; MENGIRIM KE GEMINI (CADANGAN: DEEPSEEK)…</div>
                 <div className="type-line" style={{ animationDelay: "2.8s" }}>&gt; MENYUSUN STRUKTUR MULTI-TIMEFRAME…</div>
-                <div className="cursor-blink text-[#FFB000] mt-1">&gt; </div>
+                <div className="text-[#FFB000] mt-1">&gt; {phase || "MEMPROSES"} <span className="cursor-blink" /></div>
+                <div className="text-zinc-600 mt-1">Analisis berjalan di server — halaman tidak akan timeout.</div>
               </div>
             </Panel>
           )}

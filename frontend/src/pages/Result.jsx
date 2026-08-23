@@ -79,7 +79,12 @@ export default function Result() {
     >
       <div className="grid grid-cols-12 gap-3">
         <div className="col-span-12 lg:col-span-8 space-y-3">
-          <Panel title={`BIAS · ${data.pair}`} right={tfs.length ? <span className="text-zinc-500">TF {tfs.join(" / ")}</span> : null}>
+          <Panel title={`BIAS · ${data.pair}`} right={
+            <span className="text-zinc-500">
+              {tfs.length ? `TF ${tfs.join(" / ")}` : ""}
+              {data.inputs?.ai_model ? ` · ${data.inputs.ai_model}` : ""}
+            </span>
+          }>
             <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
                 <div className="font-mono text-[10px] tracking-widest text-zinc-500">ARAH</div>

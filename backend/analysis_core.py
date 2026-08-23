@@ -121,13 +121,15 @@ async def run_live_analysis(
         timeframe_labels=[l for l in labels if l in indicators_by_tf] or labels,
         indicators_by_tf=indicators_by_tf, quote=quote, onchain=onchain,
     )
-    raw = await gemini_generate_setup(prompt)
+    raw, meta = await gemini_generate_setup(prompt)
     setup = normalize_setup(raw)
 
     record = AnalysisRecord(
         user_id=user_id, market=market, pair=pair, mode=mode, source="live", setup=setup,
         inputs={
             "timeframes": labels,
+            "ai_provider": meta.get("provider"),
+            "ai_model": meta.get("model"),
             "indicators_by_tf": indicators_by_tf,
             "quote": quote,
             "risk_percent": risk_percent,
@@ -171,7 +173,7 @@ async def run_upload_analysis(
         rr_ratio=rr_ratio, tp_levels=tp_levels, risk_percent=risk_percent, leverage=leverage,
         timeframe_labels=labels, upload_note=True,
     )
-    raw = await gemini_generate_setup(prompt, images_b64=images_b64)
+    raw, meta = await gemini_generate_setup(prompt, images_b64=images_b64)
     setup = normalize_setup(raw)
 
     chart_paths: List[str] = []
@@ -188,6 +190,8 @@ async def run_upload_analysis(
         setup=setup, chart_paths=chart_paths,
         inputs={
             "timeframes": labels,
+            "ai_provider": meta.get("provider"),
+            "ai_model": meta.get("model"),
             "risk_percent": risk_percent,
             "leverage": leverage,
             "rr_ratio": rr_ratio,
@@ -204,7 +208,7 @@ async def run_upload_analysis(
 
 async def run_prediction(user_id: str, question: str, category: str = "macro") -> dict:
     prompt = build_prediction_prompt(question, category)
-    raw = await gemini_generate_json(prompt)
+    raw, _meta = await gemini_generate_json(prompt)
     scenarios = []
     for s in raw.get("scenarios", []):
         scenarios.append(PredictionScenario(
