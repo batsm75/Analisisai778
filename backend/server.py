@@ -109,40 +109,59 @@ async def get_current_user(request: Request):
 
 @api.post("/auth/google")
 async def auth_google(payload: SessionIn, response: Response):
-    async with httpx.AsyncClient() as hc:
-        r = await hc.get(
-            "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-            headers={"X-Session-ID": payload.session_id}, timeout=20,
-        )
+    if not (payload.session_id or "").strip():
+        raise HTTPException(status_code=400, detail="session_id kosong")
+    try:
+        async with httpx.AsyncClient() as hc:
+            r = await hc.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": payload.session_id.strip()}, timeout=25,
+            )
+    except Exception as e:
+        logger.warning("session-data tidak dapat dihubungi: %s", e)
+        raise HTTPException(status_code=502, detail=f"Tidak dapat menghubungi layanan Google Auth: {e}")
     if r.status_code != 200:
-        raise HTTPException(status_code=401, detail="Gagal memvalidasi sesi Google")
+        logger.warning("session-data gagal status=%s body=%s", r.status_code, r.text[:300])
+        raise HTTPException(status_code=401,
+                            detail=f"Gagal memvalidasi sesi Google (status {r.status_code})")
     data = r.json()
+    email = data.get("email")
+    token = data.get("session_token")
+    if not email or not token:
+        raise HTTPException(status_code=502, detail="Respons Google Auth tidak lengkap")
 
-    existing = await db.users.find_one({"email": data["email"]}, {"_id": 0})
+    now = datetime.now(timezone.utc)
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
     if existing:
         user_id = existing["user_id"]
         await db.users.update_one({"user_id": user_id}, {"$set": {
-            "name": data.get("name"), "picture": data.get("picture"),
-            "last_login": datetime.now(timezone.utc)}})
+            "name": data.get("name"), "picture": data.get("picture"), "last_login": now}})
     else:
         user_id = f"user_{uuid.uuid4().hex[:12]}"
-        await db.users.insert_one({
-            "user_id": user_id, "email": data["email"], "name": data.get("name"),
-            "picture": data.get("picture"), "created_at": datetime.now(timezone.utc),
-            "last_login": datetime.now(timezone.utc)})
-        await db.user_settings.insert_one({"user_id": user_id, **DEFAULT_SETTINGS,
-                                          "updated_at": datetime.now(timezone.utc)})
+        await db.users.update_one(
+            {"email": email},
+            {"$setOnInsert": {"user_id": user_id, "email": email, "created_at": now},
+             "$set": {"name": data.get("name"), "picture": data.get("picture"), "last_login": now}},
+            upsert=True)
+        fresh = await db.users.find_one({"email": email}, {"_id": 0})
+        user_id = fresh["user_id"]
+        await db.user_settings.update_one(
+            {"user_id": user_id},
+            {"$setOnInsert": {"user_id": user_id, **DEFAULT_SETTINGS, "updated_at": now}},
+            upsert=True)
 
-    token = data["session_token"]
-    await db.user_sessions.insert_one({
-        "user_id": user_id, "session_token": token,
-        "expires_at": datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS),
-        "created_at": datetime.now(timezone.utc)})
+    # Upsert: Emergent dapat mengembalikan session_token yang sama untuk sesi browser yang sama.
+    await db.user_sessions.update_one(
+        {"session_token": token},
+        {"$set": {"user_id": user_id, "session_token": token,
+                  "expires_at": now + timedelta(days=SESSION_DAYS), "created_at": now}},
+        upsert=True)
 
     response.set_cookie("session_token", token, httponly=True, secure=True,
                         samesite="none", path="/", max_age=SESSION_DAYS * 24 * 3600)
     user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
-    return {"user": user}
+    # session_token juga dikirim agar frontend punya fallback Bearer bila cookie diblokir browser.
+    return {"user": user, "session_token": token}
 
 
 @api.get("/auth/me")
@@ -153,6 +172,10 @@ async def auth_me(user=Depends(get_current_user)):
 @api.post("/auth/logout")
 async def logout(request: Request, response: Response):
     token = request.cookies.get("session_token")
+    if not token:
+        auth_header = request.headers.get("Authorization") or ""
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
     if token:
         await db.user_sessions.delete_many({"session_token": token})
     response.delete_cookie("session_token", path="/", samesite="none", secure=True)

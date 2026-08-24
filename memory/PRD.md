@@ -54,3 +54,20 @@ Frontend 100% flow yang diuji lolos.
 - P1: Object Storage untuk menyimpan screenshot chart permanen (saat ini file dihapus setelah analisis)
 - P2: Alert killzone/news, watchlist multi-pair, multi-language
 - P2: Paket Pro + payment gateway
+
+## Bug fix 2026-06 — Login Google terpental ke /login
+Root cause (2 lapis):
+1. `auth_google` memakai `insert_one` pada `user_sessions` yang punya unique index
+   `session_token`. Emergent bisa mengembalikan session_token yang sama untuk browser
+   yang sama → DuplicateKeyError → 500 → frontend menampilkan pesan generik.
+2. `AuthCallback` auto-redirect ke /login saat gagal sehingga error asli tak pernah terlihat
+   dan user terjebak loop.
+Fix:
+- Upsert users / user_settings / user_sessions; validasi session_id kosong; error detail
+  meneruskan status upstream; tidak pernah 500.
+- AuthCallback: baca session_id dari hash ATAU query, retry sekali saat network error,
+  tampilkan error asli (`auth-error-detail`) + tombol "COBA LOGIN LAGI" (`auth-retry-btn`),
+  tanpa auto-redirect.
+- Fallback Bearer: backend menerima `Authorization: Bearer <session_token>`; frontend menyimpan
+  token di localStorage (`apexquant_session_token`) untuk browser mobile yang memblokir cookie httpOnly.
+Verified: iteration_2.json — backend 10/10, frontend 11/11.
