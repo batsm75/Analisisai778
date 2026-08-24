@@ -1,0 +1,56 @@
+# ApexQuant Elite — FX & Futures Terminal (PRD)
+
+## Problem Statement (original)
+Web app analisis trading berbasis AI untuk trader crypto futures dan forex: menghasilkan setup,
+sinyal, insight pasar, dan evaluasi historis TANPA eksekusi order otomatis.
+Referensi kode React v3 dari user, dengan instruksi khusus:
+- HAPUS menu Dashboard / Market Insider
+- Tampilan seperti Bloomberg Terminal
+- Login Google OAuth, sesi & histori tersimpan permanen per akun Google
+
+## Stack
+- Frontend: React 18 (CRA, JS) + Tailwind + react-router-dom + lucide-react + TradingView widgets
+- Backend: FastAPI (server.py, ai.py, providers.py, indicators.py)
+- DB: MongoDB (apexquant_db)
+- AI: Gemini `gemini-3.1-pro-preview` via emergentintegrations + EMERGENT_LLM_KEY
+- Auth: Emergent-managed Google OAuth, httpOnly cookie `session_token` (7 hari)
+
+## Design language
+Bloomberg terminal: bg #08090b, panel #0e1013, accent amber #ffb000, IBM Plex Mono + Archivo,
+sidebar tetap 5 menu, ticker berjalan, tabel data padat, grain overlay.
+
+## Implemented (2026-06)
+- Auth Google (Emergent) → redirect ke /terminal, /api/auth/me, logout
+- Settings per user: mode, analysis style, R:R, TP level, risk %, leverage, lot size,
+  showPips, verifikasi sekunder, **Dashboard Persona AI (14 tokoh)**, **50+ metode analisis**.
+  Kolom "pair favorit" DIHAPUS sesuai permintaan.
+- AI Trading Setup:
+  - Live Data: fetch 3 timeframe paralel (Binance → fallback Bitget; TwelveData untuk FX),
+    indikator EMA/RSI/ATR/MACD + swing + deteksi volatility spike, Sosovalue (crypto & FX)
+  - Upload Chart: 3 screenshot (PNG/JPEG/WEBP, maks 6MB) → Gemini vision
+  - Output: bias, entry zone, SL, TP bertingkat + pips, R:R, confidence, market structure,
+    **Area Buyer**, **Area Seller**, **Market Condition**, **Spike Detection (News Spike / Liquidity Sweep)**,
+    technical reasoning, fundamental/news, session impact, intermarket, invalidasi, risk warning
+  - Target pips per mode: Scalping 40-100 / Intraday 100-400 / Swing 400-1000
+  - Verifikasi sekunder Gemini dijalankan background (poll di halaman Result)
+- Prediksi/News: kategori makro/geopolitik/finance/sentimen; output Ringkasan, Dampak Pasar,
+  Aset Terkait, Skenario, **Prediksi Arah Pergerakan** (direction, horizon, narasi, level kunci, warning)
+- Arsip: filter market/pair/mode/hasil/tanggal + pagination, statistik win/loss/BEP + per mode,
+  tandai Win/Loss/BEP/Pending, catatan manual, post-mortem AI untuk loss
+- Panduan: glossary (24 istilah, searchable), 7 langkah cara baca hasil AI, disclaimer risiko
+- TradingView advanced chart + kalender ekonomi
+- Rate limiting per user, provider_logs audit, retry+backoff, cache harga 20s, index MongoDB
+
+## Collections
+users, user_sessions, user_settings, analyses, predictions, trade_evaluations, provider_logs
+
+## Test status (iteration_1)
+Backend 17/19 pytest pass → 2 gagal karena timeout ingress pada crypto live analysis;
+sudah difix (fetch paralel + verifikasi background) → latency turun 100s+ → ~44s, diverifikasi manual.
+Frontend 100% flow yang diuji lolos.
+
+## Backlog
+- P1: Export laporan (PDF/copy penuh), grafik equity/winrate historis (recharts)
+- P1: Object Storage untuk menyimpan screenshot chart permanen (saat ini file dihapus setelah analisis)
+- P2: Alert killzone/news, watchlist multi-pair, multi-language
+- P2: Paket Pro + payment gateway

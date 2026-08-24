@@ -1,0 +1,37 @@
+{
+  "summary": "Fresh iteration-1 e2e test of ApexQuant Elite Terminal (FastAPI + React + Mongo + Gemini via emergentintegrations). Backend pytest: 17 passed / 2 errored (both errors are ingress 502 Bad Gateway on POST /api/analyses/live for BTCUSDT crypto; backend logs confirm the requests actually returned 200 OK, but ingress cut them off at ~100s while Gemini was still finishing dual-verification). Frontend: all critical flows and testids verified — login page, auth redirect, sidebar (exactly 5 nav items ANALISIS/PREDIKSI/ARSIP/ATUR/PANDUAN with NO dashboard/market-insider), Analyze market+mode toggles with correct pips text (40-100 / 100-400 / 400-1000) and TF trios, Upload generate btn disabled without files, Result page renders bias/confidence/entry/SL/TP/Area Buyer/Seller/Spike Detection/risk panel, Settings persona 'Timothy Ronald' persists after reload with NO 'pair favorit' field, Panduan glossary+risk disclaimer+cara baca hasil AI present, History page filters and detail navigation and mark-loss/note-input controls present, Prediction UI intact.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/analyses/live (crypto BTCUSDT)", "issue": "Ingress returns 502 Bad Gateway before backend finishes. Backend logs show the requests do complete 200 OK, but end-to-end latency (3 timeframe fetch via Bitget fallback + Sosovalue + Gemini generate + Gemini verify) exceeds ~100s ingress timeout. FX (XAU/USD) works because TwelveData is a single fast provider. Consider (a) parallel timeframe fetching with asyncio.gather, (b) skipping dual-verification for the crypto path or making it async/background, or (c) caching Sosovalue.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "History page filter", "issues": ["Uses native browser date inputs (mm/dd/yyyy) instead of the shadcn Calendar/DatePicker component — inconsistent with the Bloomberg terminal aesthetic and locale (Indonesian)."]},
+      {"screen": "Panduan glossary", "issues": ["Searching 'SMC' yields 'TIDAK ADA HASIL' even though SMC is a first-class method used throughout the app. The glossary term list likely lacks 'SMC' / 'Smart Money Concept' or doesn't match on abbreviation. Not blocking, but expected term."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/backend_test.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Reduce end-to-end latency of POST /api/analyses/live for crypto (parallelize the 3-timeframe provider fetch and/or make dual-verification optional/async) so it fits inside the ~100s Kubernetes ingress timeout — right now BTCUSDT live analyses fail with 502 from the browser and from any external caller, even though backend eventually finishes.",
+    "Replace native <input type='date'> in the History filter with a shadcn Calendar / DatePicker to match the terminal aesthetic and Indonesian locale.",
+    "Add 'SMC' / 'Smart Money Concept' (and other core methods) to the Panduan glossary term list so search returns hits."
+  ],
+  "critical_code_review_comments": [
+    "server.py analyses_live sequentially awaits 3 provider fetches inside a for-loop; wrap with asyncio.gather to cut latency by ~2/3 and avoid ingress timeouts.",
+    "Dual verification always runs when requireDualVerification is true, doubling AI latency; consider running it in a background task and streaming/updating the analysis afterwards.",
+    "server.py currently 596 lines — approaching the 700-line soft limit; consider splitting routers (auth, market, analyses, history, predictions) into separate modules.",
+    "DEFAULT_SETTINGS in server.py includes 'dashboardMode' but SettingsIn does not expose it — small schema drift; on PUT, dashboardMode is silently lost."
+  ],
+  "updated_files": ["/app/backend/tests/backend_test.py"],
+  "success_rate": {"backend": "89% (17/19 pytest cases; 2 crypto-live cases blocked by ingress timeout, not by backend logic)", "frontend": "100% of tested flows"},
+  "test_credentials": "Bearer test_session_apex_001 (user test-user-apex / qa.apex@example.com) — seeded, valid until 2026-08-31. Cookie form: session_token=test_session_apex_001 (httpOnly, secure, sameSite=None) on the preview domain.",
+  "seed_data_creation": "Did not create new seed data; used the pre-seeded QA session. Created 3 BTCUSDT analyses and 1 prediction (then deleted the prediction) during testing.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend test file lives at /app/backend/tests/backend_test.py — run with `REACT_APP_BACKEND_URL=<url> pytest tests/backend_test.py -v --junitxml=/app/test_reports/pytest/pytest_results.xml`. Full suite takes ~4-5 minutes because of Gemini AI calls. Binance is geo-blocked (451) — expected fallback to Bitget. The two failing tests (TestAnalysesLive.test_futures_btc_setup_shape / test_futures_persistence) are ingress 502 timeouts — the backend actually succeeds (see /var/log/supervisor/backend.out.log). FX (XAU/USD Intraday) and Upload-3-PNG flows work end-to-end. Frontend uses cookie or Bearer auth; both work.",
+  "rca of the issue": "POST /api/analyses/live for crypto pairs does: (1) sequentially fetch 3 timeframes from Bitget (Binance geo-blocked -> fallback adds ~3s/tf), (2) fetch Sosovalue on-chain data, (3) call Gemini generate_setup (40-60s), (4) call Gemini verify_setup (30-45s). Total ~100-130s. The Kubernetes ingress in this preview environment enforces ~100s idle timeout and returns a Cloudflare 502 page. Backend still finishes and persists the doc, but the client never sees the result. FX (TwelveData) is faster because it's a single vetted provider with lower per-call latency. Mitigation: parallelize provider calls with asyncio.gather and/or run verify_setup as a background task that patches the analysis doc afterwards."
+}
