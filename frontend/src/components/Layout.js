@@ -7,11 +7,7 @@ import {
   History as HistoryIcon,
   Settings as SettingsIcon,
   BookOpen,
-  LogOut,
-  Menu,
-  X,
 } from "lucide-react";
-import { useAuth } from "../App";
 import api from "../lib/api";
 
 const NAV = [
@@ -61,7 +57,7 @@ function Ticker() {
   );
 }
 
-function Sessions() {
+function SessionStrip() {
   const [data, setData] = useState(null);
   useEffect(() => {
     const load = async () => {
@@ -78,35 +74,27 @@ function Sessions() {
   }, []);
   if (!data) return null;
   return (
-    <div className="px-4 py-4 border-t border-term-line" data-testid="session-tracker">
-      <div className="label mb-3">SESI PASAR</div>
-      <div className="space-y-1.5">
-        {data.sessions.map((s) => (
-          <div
-            key={s.name}
-            className={`flex items-center justify-between px-2 py-1.5 border text-[10px] font-bold tracking-widest transition-colors ${
-              s.active
-                ? "border-term-buy/40 bg-term-buy/10 text-term-buy"
-                : "border-term-line text-[#4e565f]"
-            }`}
-          >
-            <span>{s.name}</span>
-            <span className={`w-1.5 h-1.5 rounded-full ${s.active ? "bg-term-buy" : "bg-[#333]"}`} />
-          </div>
-        ))}
-      </div>
+    <div className="flex items-center gap-1.5 overflow-x-auto" data-testid="session-tracker">
+      {data.sessions.map((s) => (
+        <span
+          key={s.name}
+          className={`px-2 py-1 border text-[9px] font-bold tracking-widest whitespace-nowrap ${
+            s.active ? "border-term-buy/40 bg-term-buy/10 text-term-buy" : "border-term-line text-[#4e565f]"
+          }`}
+        >
+          {s.name}
+        </span>
+      ))}
       {data.killzone && (
-        <div className="mt-3 px-2 py-2 border border-term-amber/50 bg-term-amber/10 text-term-amber text-[9px] font-bold tracking-widest text-center animate-pulse">
-          {data.killzone} ACTIVE
-        </div>
+        <span className="px-2 py-1 border border-term-amber/50 bg-term-amber/10 text-term-amber text-[9px] font-bold tracking-widest whitespace-nowrap animate-pulse">
+          {data.killzone}
+        </span>
       )}
     </div>
   );
 }
 
 export default function Layout({ children }) {
-  const { user, logout } = useAuth();
-  const [open, setOpen] = useState(false);
   const [clock, setClock] = useState(new Date());
   const navigate = useNavigate();
 
@@ -115,106 +103,75 @@ export default function Layout({ children }) {
     return () => clearInterval(t);
   }, []);
 
-  const sidebar = (
-    <aside className="w-[230px] shrink-0 bg-term-panel border-r border-term-line flex flex-col h-full">
-      <button
-        onClick={() => {
-          navigate("/terminal");
-          setOpen(false);
-        }}
-        className="px-4 py-4 flex items-center gap-2.5 border-b border-term-line hover:bg-term-rail transition-colors text-left"
-      >
-        <div className="w-8 h-8 bg-term-amber flex items-center justify-center shrink-0">
-          <Activity className="w-5 h-5 text-term-bg" strokeWidth={2.6} />
-        </div>
-        <div>
-          <div className="font-display font-black text-base tracking-tight text-white leading-none">
-            APEX<span className="text-term-amber">QUANT</span>
-          </div>
-          <div className="label mt-0.5 text-[8px]">ELITE FX &amp; FUTURES</div>
-        </div>
-      </button>
-
-      <nav className="py-3">
-        {NAV.map(({ to, label, icon: Icon, testid }) => (
-          <NavLink
-            key={to}
-            to={to}
-            data-testid={testid}
-            onClick={() => setOpen(false)}
-            className={({ isActive }) =>
-              `flex items-center gap-3 px-4 py-3 text-[11px] font-bold tracking-[0.14em] border-l-2 transition-colors ${
-                isActive
-                  ? "border-term-amber bg-term-amber/10 text-term-amber"
-                  : "border-transparent text-[#7d8794] hover:text-white hover:bg-term-rail"
-              }`
-            }
-          >
-            <Icon className="w-4 h-4" />
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-
-      <Sessions />
-
-      <div className="mt-auto border-t border-term-line p-4">
-        <div className="flex items-center gap-2.5 mb-3">
-          {user?.picture ? (
-            <img src={user.picture} alt="" className="w-8 h-8 border border-term-line" />
-          ) : (
-            <div className="w-8 h-8 bg-term-rail" />
-          )}
-          <div className="min-w-0">
-            <div className="text-[11px] text-white font-semibold truncate" data-testid="user-name">
-              {user?.name}
-            </div>
-            <div className="text-[9px] text-[#5b636e] truncate">{user?.email}</div>
-          </div>
-        </div>
-        <button
-          data-testid="logout-btn"
-          onClick={logout}
-          className="w-full flex items-center justify-center gap-2 py-2 border border-term-line text-[10px] font-bold tracking-widest text-[#8b949e] hover:border-term-sell hover:text-term-sell transition-colors"
-        >
-          <LogOut className="w-3.5 h-3.5" /> KELUAR
-        </button>
-      </div>
-    </aside>
-  );
-
   return (
     <div className="min-h-screen relative z-10 flex flex-col">
       <Ticker />
-      <div className="flex flex-1 min-h-0">
-        <div className="hidden lg:flex">{sidebar}</div>
-        {open && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <div className="h-full">{sidebar}</div>
-            <div className="flex-1 bg-black/70" onClick={() => setOpen(false)} />
-          </div>
-        )}
 
-        <main className="flex-1 min-w-0 flex flex-col">
-          <div className="border-b border-term-line bg-term-rail px-4 py-2 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button
-                className="lg:hidden text-term-amber"
-                onClick={() => setOpen(!open)}
-                data-testid="mobile-menu-btn"
-              >
-                {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
-              <div className="label text-term-amber">TERMINAL AKTIF</div>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="label hidden sm:inline">ANALISIS · BUKAN NASIHAT KEUANGAN</span>
-              <span className="label text-white">{clock.toLocaleTimeString("id-ID")}</span>
-            </div>
+      <header className="border-b border-term-line bg-term-rail px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-40 backdrop-blur">
+        <button
+          onClick={() => navigate("/terminal")}
+          className="flex items-center gap-2.5 shrink-0"
+          data-testid="brand-btn"
+        >
+          <div className="w-8 h-8 bg-term-amber flex items-center justify-center">
+            <Activity className="w-5 h-5 text-term-bg" strokeWidth={2.6} />
           </div>
-          <div className="flex-1 p-4 sm:p-6 lg:p-8">{children}</div>
-        </main>
+          <div className="text-left">
+            <div className="font-display font-black text-base tracking-tight text-white leading-none">
+              APEX<span className="text-term-amber">QUANT</span>
+            </div>
+            <div className="label mt-0.5 text-[8px]">ELITE FX &amp; FUTURES</div>
+          </div>
+        </button>
+
+        <div className="hidden md:block flex-1 px-4">
+          <SessionStrip />
+        </div>
+
+        <div className="text-right shrink-0">
+          <div className="label text-white">{clock.toLocaleTimeString("id-ID")}</div>
+          <div className="label text-[8px] hidden sm:block">ANALISIS · BUKAN NASIHAT KEUANGAN</div>
+        </div>
+      </header>
+
+      <div className="md:hidden px-3 py-2 border-b border-term-line bg-term-bg">
+        <SessionStrip />
       </div>
+
+      <main className="flex-1 p-3 sm:p-5 lg:p-8 pb-28">{children}</main>
+
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-50 bg-term-panel/95 backdrop-blur border-t border-term-line"
+        data-testid="bottom-nav"
+      >
+        <div className="max-w-3xl mx-auto grid grid-cols-5">
+          {NAV.map(({ to, label, icon: Icon, testid }) => (
+            <NavLink
+              key={to}
+              to={to}
+              data-testid={testid}
+              className={({ isActive }) =>
+                `relative flex flex-col items-center justify-center gap-1 py-2.5 transition-colors ${
+                  isActive ? "text-term-amber" : "text-[#6f7885] hover:text-white"
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    className={`absolute top-0 h-[2px] w-8 transition-all ${
+                      isActive ? "bg-term-amber" : "bg-transparent"
+                    }`}
+                  />
+                  <Icon className="w-[18px] h-[18px]" />
+                  <span className="text-[8px] font-bold tracking-[0.14em]">{label}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </div>
+        <div className="h-[env(safe-area-inset-bottom)]" />
+      </nav>
     </div>
   );
 }

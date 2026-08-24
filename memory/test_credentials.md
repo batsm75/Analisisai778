@@ -1,18 +1,22 @@
 # Test Credentials — ApexQuant Elite
 
-Auth: Emergent-managed Google OAuth (tidak ada password yang dikelola aplikasi).
+**Tidak ada sistem login.** Aplikasi memakai identitas anonim per-browser.
+Saat website dibuka pertama kali, backend otomatis membuat user anonim dan menyimpan
+token di cookie httpOnly (`session_token`, 1 tahun) + localStorage.
 
-## Seeded QA session (MongoDB db: apexquant_db)
-- user_id: `test-user-apex`
-- email: `qa.apex@example.com`
-- name: QA Trader
-- session_token: `test_session_apex_001` (berlaku 7 hari sejak 2026-08-24)
+## Cara mendapatkan sesi untuk pengujian API
+```
+curl -X POST $BASE/api/auth/device -H "Content-Type: application/json" -d '{}'
+# -> {"user": {...}, "session_token": "dev_..."}
+# lalu pakai: -H "Authorization: Bearer dev_..."
+```
 
-Cara pakai:
-- API: header `Authorization: Bearer test_session_apex_001`
-- Browser: cookie `session_token=test_session_apex_001` (httpOnly, secure, sameSite=None) pada domain preview
+## LocalStorage keys (frontend)
+- `apexquant_device_id` — identitas stabil per browser
+- `apexquant_session_token` — token sesi (fallback Bearer bila cookie diblokir)
 
-Re-seed bila kedaluwarsa: lihat `/app/auth_testing.md`.
+## Legacy
+Token lama `test_session_apex_001` (user_id `test-user-apex`) masih valid untuk pengujian API.
 
 ## Roles
-Belum ada RBAC — semua user memiliki akses sama, data terisolasi per `user_id`.
+Belum ada RBAC. Data terisolasi per `user_id` (per browser).

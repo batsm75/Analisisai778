@@ -1,15 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  Navigate,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
-import api, { saveToken, clearToken } from "./lib/api";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import api, { saveToken, getToken, clearToken } from "./lib/api";
 import Layout from "./components/Layout";
-import Login from "./pages/Login";
 import Analyze from "./pages/Analyze";
 import Result from "./pages/Result";
 import Prediction from "./pages/Prediction";
@@ -17,12 +9,27 @@ import History from "./pages/History";
 import HistoryDetail from "./pages/HistoryDetail";
 import Settings from "./pages/Settings";
 import Guide from "./pages/Guide";
-import { Activity } from "lucide-react";
+import { Activity, AlertCircle } from "lucide-react";
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
 
-function Booting({ label = "MENGHUBUNGKAN TERMINAL" }) {
+const DEVICE_KEY = "apexquant_device_id";
+
+const getDeviceId = () => {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = `dev_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+};
+
+function Booting({ label = "MENYIAPKAN TERMINAL" }) {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-term-bg">
       <Activity className="w-8 h-8 text-term-amber animate-pulse" />
@@ -34,156 +41,77 @@ function Booting({ label = "MENGHUBUNGKAN TERMINAL" }) {
   );
 }
 
+function BootError({ detail, onRetry }) {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-5 bg-term-bg px-6 text-center">
+      <AlertCircle className="w-8 h-8 text-term-sell" />
+      <div className="label text-term-sell">TERMINAL TIDAK DAPAT DIMUAT</div>
+      <div className="text-xs text-[#8b949e] max-w-md leading-relaxed" data-testid="boot-error-detail">
+        {detail}
+      </div>
+      <button data-testid="boot-retry-btn" onClick={onRetry} className="btn-amber px-6 py-3 text-xs">
+        COBA LAGI
+      </button>
+    </div>
+  );
+}
+
 function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const checkAuth = useCallback(async () => {
+  const bootstrap = useCallback(async () => {
+    setLoading(true);
+    setError("");
     try {
-      const res = await api.get("/auth/me");
-      setUser(res.data);
+      if (getToken()) {
+        try {
+          const me = await api.get("/auth/me");
+          setUser(me.data);
+          setLoading(false);
+          return;
+        } catch (e) {
+          if (e?.response?.status === 401) clearToken();
+          else throw e;
+        }
+      }
+      const res = await api.post("/auth/device", { device_id: getDeviceId() });
+      saveToken(res.data.session_token);
+      setUser(res.data.user);
     } catch (e) {
-      if (e?.response?.status === 401) clearToken();
-      setUser(null);
+      setError(e?.response?.data?.detail || e?.message || "Gagal terhubung ke server");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    // CRITICAL: If returning from OAuth callback, skip the /me check.
-    if (window.location.hash?.includes("session_id=") || window.location.search?.includes("session_id=")) {
-      setLoading(false);
-      return;
-    }
-    checkAuth();
-  }, [checkAuth]);
+    bootstrap();
+  }, [bootstrap]);
 
-  const logout = async () => {
-    try {
-      await api.post("/auth/logout");
-    } catch {
-      /* ignore */
-    }
-    clearToken();
-    setUser(null);
-    window.location.href = "/login";
-  };
-
-  return (
-    <AuthCtx.Provider value={{ user, setUser, loading, checkAuth, logout }}>
-      {children}
-    </AuthCtx.Provider>
-  );
-}
-
-function AuthCallback() {
-  const navigate = useNavigate();
-  const { setUser } = useAuth();
-  const hasProcessed = React.useRef(false);
-  const [error, setError] = useState("");
-
-  const readSessionId = () => {
-    const fromHash = new URLSearchParams((window.location.hash || "").replace(/^#/, "")).get("session_id");
-    if (fromHash) return fromHash;
-    return new URLSearchParams(window.location.search || "").get("session_id");
-  };
-
-  useEffect(() => {
-    if (hasProcessed.current) return;
-    hasProcessed.current = true;
-    const sessionId = readSessionId();
-
-    const exchange = async (attempt = 1) => {
-      try {
-        if (!sessionId) throw new Error("session_id tidak ditemukan di URL");
-        const res = await api.post("/auth/google", { session_id: sessionId });
-        saveToken(res.data.session_token);
-        setUser(res.data.user);
-        window.history.replaceState(null, "", "/terminal");
-        navigate("/terminal", { replace: true, state: { user: res.data.user } });
-      } catch (e) {
-        const detail = e?.response?.data?.detail;
-        const status = e?.response?.status;
-        // Jaringan mobile sering putus di percobaan pertama -> retry sekali.
-        if (!status && attempt === 1) {
-          setTimeout(() => exchange(2), 1200);
-          return;
-        }
-        clearToken();
-        setError(detail || e?.message || "Login gagal");
-      }
-    };
-    exchange();
-  }, [navigate, setUser]);
-
-  if (error) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-5 bg-term-bg px-6 text-center">
-        <Activity className="w-8 h-8 text-term-sell" />
-        <div className="label text-term-sell">LOGIN GAGAL</div>
-        <div className="text-xs text-[#8b949e] max-w-md leading-relaxed" data-testid="auth-error-detail">
-          {error}
-        </div>
-        <button
-          data-testid="auth-retry-btn"
-          onClick={() => {
-            // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
-            const redirectUrl = window.location.origin + "/terminal";
-            window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
-          }}
-          className="btn-amber px-6 py-3 text-xs"
-        >
-          COBA LOGIN LAGI
-        </button>
-        <button
-          onClick={() => {
-            window.history.replaceState(null, "", "/login");
-            window.location.reload();
-          }}
-          className="label hover:text-term-amber transition-colors"
-        >
-          KEMBALI KE HALAMAN LOGIN
-        </button>
-      </div>
-    );
-  }
-
-  return <Booting label="MEMVERIFIKASI IDENTITAS GOOGLE" />;
-}
-
-function Protected({ children }) {
-  const { user, loading } = useAuth();
   if (loading) return <Booting />;
-  if (!user) return <Navigate to="/login" replace />;
-  return <Layout>{children}</Layout>;
-}
+  if (!user) return <BootError detail={error} onRetry={bootstrap} />;
 
-function AppRouter() {
-  const location = useLocation();
-  if (location.hash?.includes("session_id=") || location.search?.includes("session_id=")) {
-    return <AuthCallback />;
-  }
-  return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route path="/terminal" element={<Protected><Analyze /></Protected>} />
-      <Route path="/result/:id" element={<Protected><Result /></Protected>} />
-      <Route path="/prediction" element={<Protected><Prediction /></Protected>} />
-      <Route path="/history" element={<Protected><History /></Protected>} />
-      <Route path="/history/:id" element={<Protected><HistoryDetail /></Protected>} />
-      <Route path="/settings" element={<Protected><Settings /></Protected>} />
-      <Route path="/guide" element={<Protected><Guide /></Protected>} />
-      <Route path="*" element={<Navigate to="/terminal" replace />} />
-    </Routes>
-  );
+  return <AuthCtx.Provider value={{ user, setUser }}>{children}</AuthCtx.Provider>;
 }
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRouter />
+        <Layout>
+          <Routes>
+            <Route path="/terminal" element={<Analyze />} />
+            <Route path="/result/:id" element={<Result />} />
+            <Route path="/prediction" element={<Prediction />} />
+            <Route path="/history" element={<History />} />
+            <Route path="/history/:id" element={<HistoryDetail />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/guide" element={<Guide />} />
+            <Route path="*" element={<Navigate to="/terminal" replace />} />
+          </Routes>
+        </Layout>
       </AuthProvider>
     </BrowserRouter>
   );

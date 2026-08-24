@@ -1,0 +1,31 @@
+{
+  "summary": "Iteration 3 verified the full removal of Google login and the switch to anonymous per-browser identity + mobile-style bottom navigation. Backend: 13/13 pytest cases in /app/backend/tests/test_anon_auth.py passed (POST /api/auth/google -> 404, POST /api/auth/device creates anon user 'Trader' with null email and dev_ token, same device_id returns same user_id, different device_id -> different user, /api/auth/me works with new token, expires_at auto-renew from 100d -> ~365d confirmed via mongosh, GET/PUT /api/settings persist aiPersona, /api/history empty for new anon user, /api/history/stats OK, /api/market/sessions OK, /api/market/ticker OK, legacy seeded token test_session_apex_001 still valid). Frontend Playwright (viewport 412x880): visiting / with a fresh context auto-provisions and lands directly on /terminal (no login page, no MASUK DENGAN GOOGLE button, no sidebar); /login redirects to /terminal; bottom-nav has exactly 5 items ANALISIS/PREDIKSI/ARSIP/ATUR/PANDUAN, each navigates to the correct route (/terminal, /prediction, /history, /settings, /guide) and active item is highlighted amber; reload preserves the same user_id (verified before/after via /api/auth/me); clearing cookies+localStorage in a new context yields a NEW user_id with an empty Arsip (isolation confirmed); on Panduan the last content block (DISCLAIMER RISIKO TRADING) is fully readable above the fixed bottom bar (bottom-nav top=825 within 880 viewport, no overlap). Regression AI flow: on /terminal chose CRYPTO FUTURES + LIVE DATA + Scalping + BTCUSDT, clicked generate-btn, navigated to /result/{id} within ~90s, and the result page rendered BIAS BUY, 85% confidence, ENTRY 79920.00, STOP LOSS 79880.00 (-40 pips), TP1/TP2/TP3, ENTRY ZONE, MARKET CONDITION: UPTREND, R:R 1:2, source 'LIVE DATA (BITGET)' (Binance geo-blocked as noted). Arsip after generation shows PENDING=1 with Scalping performance card for the same browser.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_anon_auth.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/anon_auth.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py auth_device() correctly (a) reuses an existing valid cookie session, (b) reuses user by device_id and issues a fresh long-lived session token, (c) provisions a brand new user_id when no cookie/device match; users collection uses sparse device_id index and drops the legacy unique email index on startup — matches the spec.",
+    "get_current_user() auto-renews expires_at to 365d when <300d remain — verified end-to-end via mongosh backdating, so users effectively never log out.",
+    "Cookie is set httpOnly + secure + samesite=none + max_age=SESSION_DAYS_LONG*86400 (~1 year). Frontend also stores the token in localStorage ('apexquant_session_token') as fallback for mobile browsers that drop 3rd-party cookies. Good defense in depth.",
+    "POST /api/auth/google is completely removed (returns 404) — obsolete /app/backend/tests/test_auth_bugfix.py was deleted.",
+    "server.py is now 649 lines; still under 700 but rising — recommend splitting auth/settings/analyses/history/predictions into separate routers before the next feature iteration.",
+    "Frontend /login redirect works via catch-all route and there is no ProtectedRoute anymore; AuthProvider bootstrap tries stored token -> /auth/me, then POSTs /auth/device with a stable localStorage device_id — solid.",
+    "Panduan page has enough bottom padding so the fixed bottom-nav does not cover the last block on a 412x880 mobile viewport.",
+    "React Router future-flag warnings are noise only (v6 -> v7 opt-in), not blocking. TradingView widget-sheriff Failed to fetch is 3rd-party CORS noise on mobile viewport and does not affect functionality."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_anon_auth.py (new)",
+    "/app/backend/tests/test_auth_bugfix.py (deleted — Google OAuth suite obsolete)"
+  ],
+  "success_rate": {"backend": "100% (13/13 anon-auth pytest cases)", "frontend": "100% (all auth + nav + isolation + AI regression checks)"},
+  "test_credentials": "No credentials needed — app self-provisions anon user on first visit. For direct API tests: POST /api/auth/device with {} to get a session_token. Legacy Bearer test_session_apex_001 (user test-user-apex) still works.",
+  "seed_data_creation": "Anonymous test users are created with device_id prefixed TEST_dev_/TEST_regress_/TEST_renew_/TEST_me_ (all uuid-suffixed). These are lightweight rows and can be cleaned up any time with db.users.delete_many({device_id: /^TEST_/}) + matching user_sessions/user_settings; not required as they don't affect other users.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Anonymous auth is fully verified. Fast regression suite: `pytest /app/backend/tests/test_anon_auth.py -v` (~22s). Full backend suite at /app/backend/tests/backend_test.py — its slow AI tests (analyses/live BTCUSDT, prediction, evaluate-loss) still take 40-90s each and can hit the ingress ~100s soft limit intermittently; run only when necessary. Auth key selectors on the frontend: bottom-nav, nav-analyze, nav-prediction, nav-history, nav-settings, nav-guide, generate-btn. LocalStorage keys: apexquant_device_id (stable per browser), apexquant_session_token (bearer). Ticker polls every 30s so use wait_until='domcontentloaded' + wait_for_selector, never 'networkidle'. Binance geo-blocked; crypto data falls back to Bitget — expected."
+}

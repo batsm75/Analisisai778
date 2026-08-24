@@ -71,3 +71,21 @@ Fix:
 - Fallback Bearer: backend menerima `Authorization: Bearer <session_token>`; frontend menyimpan
   token di localStorage (`apexquant_session_token`) untuk browser mobile yang memblokir cookie httpOnly.
 Verified: iteration_2.json — backend 10/10, frontend 11/11.
+
+## Update 2026-06 — Login dihapus, identitas per-browser + bottom nav
+Permintaan user: hilangkan seluruh sistem/menu login Google; simpan identitas di browser
+(cookie + localStorage); user langsung masuk menu utama saat membuka website; navigasi
+memakai bar di bawah seperti bar layar utama HP.
+
+Implementasi:
+- Backend: `POST /api/auth/device` — provisioning user anonim (name "Trader", email null).
+  Reuse via cookie sesi yang masih valid, lalu via `device_id`, baru buat user baru.
+  Sesi 365 hari + auto-renew di `get_current_user` bila sisa < 300 hari. `/api/auth/google` DIHAPUS.
+  Startup menghapus unique index `email_1` dan menambah sparse index `device_id`.
+- Frontend: tidak ada route /login, tidak ada AuthCallback/ProtectedRoute. `AuthProvider.bootstrap()`
+  memakai token tersimpan → `/auth/me`, jika tidak ada → `POST /auth/device` dengan
+  `apexquant_device_id` dari localStorage. Layout: sidebar diganti **bottom nav 5 menu**
+  (ANALISIS/PREDIKSI/ARSIP/ATUR/PANDUAN) + header brand/jam + strip sesi pasar + ticker.
+- Konsekuensi: data terikat pada browser. Menghapus cookie & localStorage = identitas baru
+  (arsip kosong). Tidak ada sinkronisasi antar device.
+Verified: iteration_3.json — backend 13/13, frontend 100%.
