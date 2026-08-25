@@ -290,7 +290,7 @@ async def market_ticker():
 
 
 # ---------------------------- ANALYSES ----------------------------
-async def _persist_analysis(user, market, pair, mode, setup, verification, source, tfs, indicators):
+async def _create_pending(user, market, pair, mode, source, tfs, files_meta=None):
     doc = {
         "analysis_id": str(uuid.uuid4()),
         "user_id": user["user_id"],
@@ -299,17 +299,26 @@ async def _persist_analysis(user, market, pair, mode, setup, verification, sourc
         "mode": mode,
         "source": source,
         "timeframes": tfs,
-        "setup": setup,
-        "verification": verification,
-        "indicators": indicators,
+        "status": "processing",
+        "error": None,
+        "setup": None,
+        "verification": None,
+        "indicators": None,
         "trade_result": "pending",
         "user_note": "",
         "loss_evaluation": None,
+        "files": files_meta or [],
         "created_at": datetime.now(timezone.utc),
     }
     await db.analyses.insert_one(dict(doc))
     doc.pop("_id", None)
     return doc
+
+
+async def _fail_analysis(analysis_id, message):
+    logger.warning("Analisis %s gagal: %s", analysis_id, message)
+    await db.analyses.update_one({"analysis_id": analysis_id},
+                                 {"$set": {"status": "error", "error": str(message)[:400]}})
 
 
 def _clean(doc):
@@ -330,6 +339,92 @@ async def _run_verification(analysis_id, setup, indicators, pair):
     await db.analyses.update_one({"analysis_id": analysis_id}, {"$set": {"verification": result}})
 
 
+async def _run_live_analysis(analysis_id, user_id, market, sym, mode, tfs, settings):
+    """Seluruh pipeline data + AI dijalankan di background agar HTTP request tidak pernah timeout."""
+    try:
+        blocks, indicators_main, source = [], None, None
+        fetch_tasks = [providers.fetch_market_data(sym, market, tf) for tf in tfs]
+        fetch_tasks.append(providers.fetch_sosovalue(sym, market))
+        results = await asyncio.gather(*fetch_tasks, return_exceptions=True)
+        soso = results[-1] if not isinstance(results[-1], Exception) else {
+            "available": False, "note": "Sosovalue tidak tersedia."}
+        for i, (tf, data) in enumerate(zip(tfs, results[:-1])):
+            if isinstance(data, Exception):
+                await log_provider(user_id, "market", False, str(data))
+                await _fail_analysis(analysis_id, f"Gagal ambil data {sym} {tf}: {data}")
+                return
+            await log_provider(user_id, data["source"], True, f"{sym} {tf}")
+            ind = compute_indicators(data["candles"])
+            source = data["source"]
+            if i == 0:
+                indicators_main = ind
+            last = data["candles"][-8:]
+            blocks.append(
+                f"TF {tf} | source {data['source']} | price {data['current_price']}\n"
+                f"indikator: {ind}\n"
+                f"8 candle terakhir: {[[c['open'], c['high'], c['low'], c['close']] for c in last]}"
+            )
+        await log_provider(user_id, "Sosovalue", soso.get("available", False), soso.get("note", ""))
+
+        ctx = {
+            "market": market, "pair": sym, "settings": settings, "tfs": tfs,
+            "pips_range": providers.PIPS_RANGE.get(mode, ""),
+            "data_context": "\n\n".join(blocks),
+            "soso_context": f"available={soso.get('available')} | {soso.get('note')}\n{soso.get('raw', '')}",
+        }
+        setup = await ai.generate_setup(ctx)
+        setup = normalize_setup_prices(setup, sym, market)
+        setup["sosovalue"] = {"available": soso.get("available"), "note": soso.get("note")}
+        verification = {"status": "pending"} if settings.get("requireDualVerification") else None
+        await db.analyses.update_one({"analysis_id": analysis_id}, {"$set": {
+            "status": "ready", "setup": setup, "indicators": indicators_main,
+            "verification": verification, "source": f"Live Data ({source})"}})
+        if verification:
+            await _run_verification(analysis_id, setup, indicators_main, sym)
+    except Exception as e:
+        logger.exception("Pipeline live gagal")
+        await _fail_analysis(analysis_id, f"AI gagal menghasilkan setup: {e}")
+
+
+async def _run_upload_analysis(analysis_id, market, sym, mode, tfs, settings, tmp_paths):
+    try:
+        soso = await providers.fetch_sosovalue(sym, market)
+        live_ctx = "Tidak ada data live (mode upload chart)."
+        indicators_main = None
+        try:
+            data = await providers.fetch_market_data(sym, market, tfs[0])
+            indicators_main = compute_indicators(data["candles"])
+            live_ctx = (f"Harga referensi terkini {data['current_price']} ({data['source']}); "
+                        f"indikator: {indicators_main}")
+        except Exception as e:
+            logger.info("Referensi harga tidak tersedia: %s", e)
+
+        ctx = {
+            "market": market, "pair": sym, "settings": settings, "tfs": tfs,
+            "pips_range": providers.PIPS_RANGE.get(mode, ""),
+            "data_context": live_ctx,
+            "soso_context": f"available={soso.get('available')} | {soso.get('note')}\n{soso.get('raw', '')}",
+        }
+        setup = await ai.generate_setup(ctx, image_paths=tmp_paths)
+        setup = normalize_setup_prices(setup, sym, market)
+        setup["sosovalue"] = {"available": soso.get("available"), "note": soso.get("note")}
+        verification = {"status": "pending"} if settings.get("requireDualVerification") else None
+        await db.analyses.update_one({"analysis_id": analysis_id}, {"$set": {
+            "status": "ready", "setup": setup, "indicators": indicators_main,
+            "verification": verification}})
+        if verification:
+            await _run_verification(analysis_id, setup, indicators_main, sym)
+    except Exception as e:
+        logger.exception("Pipeline upload gagal")
+        await _fail_analysis(analysis_id, f"AI gagal membaca chart: {e}")
+    finally:
+        for p, _ in tmp_paths:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+
 @api.post("/analyses/live")
 async def analyses_live(payload: dict, user=Depends(get_current_user)):
     rate_limit(f"live:{user['user_id']}", 12)
@@ -343,48 +438,9 @@ async def analyses_live(payload: dict, user=Depends(get_current_user)):
     tfs = providers.MODE_TFS.get(mode, ["M5", "M15", "M30"])
     sym = providers.normalize_symbol(pair_raw, market)
 
-    blocks, indicators_main, source = [], None, None
-    fetch_tasks = [providers.fetch_market_data(sym, market, tf) for tf in tfs]
-    fetch_tasks.append(providers.fetch_sosovalue(sym, market))
-    results = await asyncio.gather(*fetch_tasks, return_exceptions=True)
-    soso = results[-1] if not isinstance(results[-1], Exception) else {"available": False, "note": "Sosovalue tidak tersedia."}
-    for i, (tf, data) in enumerate(zip(tfs, results[:-1])):
-        if isinstance(data, Exception):
-            await log_provider(user["user_id"], "market", False, str(data))
-            raise HTTPException(status_code=502, detail=f"Gagal ambil data {sym} {tf}: {data}")
-        await log_provider(user["user_id"], data["source"], True, f"{sym} {tf}")
-        ind = compute_indicators(data["candles"])
-        source = data["source"]
-        if i == 0:
-            indicators_main = ind
-        last = data["candles"][-8:]
-        blocks.append(
-            f"TF {tf} | source {data['source']} | price {data['current_price']}\n"
-            f"indikator: {ind}\n"
-            f"8 candle terakhir: {[[c['open'], c['high'], c['low'], c['close']] for c in last]}"
-        )
-
-    await log_provider(user["user_id"], "Sosovalue", soso.get("available", False), soso.get("note", ""))
-
-    ctx = {
-        "market": market, "pair": sym, "settings": settings, "tfs": tfs,
-        "pips_range": providers.PIPS_RANGE.get(mode, ""),
-        "data_context": "\n\n".join(blocks),
-        "soso_context": f"available={soso.get('available')} | {soso.get('note')}\n{soso.get('raw', '')}",
-    }
-    try:
-        setup = await ai.generate_setup(ctx)
-    except Exception as e:
-        logger.exception("Gemini gagal")
-        raise HTTPException(status_code=502, detail=f"AI gagal menghasilkan setup: {e}")
-
-    setup = normalize_setup_prices(setup, sym, market)
-    verification = {"status": "pending"} if settings.get("requireDualVerification") else None
-    setup["sosovalue"] = {"available": soso.get("available"), "note": soso.get("note")}
-    doc = await _persist_analysis(user, market, sym, mode, setup, verification,
-                                  f"Live Data ({source})", tfs, indicators_main)
-    if verification:
-        asyncio.create_task(_run_verification(doc["analysis_id"], setup, indicators_main, sym))
+    doc = await _create_pending(user, market, sym, mode, "Live Data", tfs)
+    asyncio.create_task(_run_live_analysis(doc["analysis_id"], user["user_id"], market, sym,
+                                           mode, tfs, settings))
     return _clean(doc)
 
 
@@ -428,43 +484,9 @@ async def analyses_upload(
         tmp_paths.append((path, "image/jpeg" if suffix == ".jpg" else f"image/{suffix[1:]}"))
         meta.append({"filename": f.filename, "mime": mime, "size": len(raw), "timeframe": tfs[idx]})
 
-    soso = await providers.fetch_sosovalue(sym, market)
-    live_ctx = "Tidak ada data live (mode upload chart)."
-    indicators_main = None
-    try:
-        data = await providers.fetch_market_data(sym, market, tfs[0])
-        indicators_main = compute_indicators(data["candles"])
-        live_ctx = f"Harga referensi terkini {data['current_price']} ({data['source']}); indikator: {indicators_main}"
-    except Exception as e:
-        logger.info("Referensi harga tidak tersedia: %s", e)
-
-    ctx = {
-        "market": market, "pair": sym, "settings": settings, "tfs": tfs,
-        "pips_range": providers.PIPS_RANGE.get(cur_mode, ""),
-        "data_context": live_ctx,
-        "soso_context": f"available={soso.get('available')} | {soso.get('note')}\n{soso.get('raw', '')}",
-    }
-    try:
-        setup = await ai.generate_setup(ctx, image_paths=tmp_paths)
-    except Exception as e:
-        logger.exception("Gemini vision gagal")
-        raise HTTPException(status_code=502, detail=f"AI gagal membaca chart: {e}")
-    finally:
-        for p, _ in tmp_paths:
-            try:
-                os.remove(p)
-            except OSError:
-                pass
-
-    verification = {"status": "pending"} if settings.get("requireDualVerification") else None
-    setup = normalize_setup_prices(setup, sym, market)
-    setup["sosovalue"] = {"available": soso.get("available"), "note": soso.get("note")}
-    doc = await _persist_analysis(user, market, sym, cur_mode, setup, verification,
-                                  "Upload Chart", tfs, indicators_main)
-    if verification:
-        asyncio.create_task(_run_verification(doc["analysis_id"], setup, indicators_main, sym))
-    await db.analyses.update_one({"analysis_id": doc["analysis_id"]}, {"$set": {"files": meta}})
-    doc["files"] = meta
+    doc = await _create_pending(user, market, sym, cur_mode, "Upload Chart", tfs, meta)
+    asyncio.create_task(_run_upload_analysis(doc["analysis_id"], market, sym, cur_mode,
+                                             tfs, settings, tmp_paths))
     return _clean(doc)
 
 

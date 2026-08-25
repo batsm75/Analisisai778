@@ -179,7 +179,13 @@ export default function History() {
                     <td className="text-[#8b949e]">{it.market}</td>
                     <td className="text-[#8b949e]">{it.mode}</td>
                     <td className={bias === "BUY" ? "text-term-buy font-bold" : bias === "SELL" ? "text-term-sell font-bold" : "text-term-gold font-bold"}>
-                      {bias || "-"}
+                      {it.status === "processing" ? (
+                        <span className="text-term-amber">PROSES...</span>
+                      ) : it.status === "error" ? (
+                        <span className="text-term-sell">GAGAL</span>
+                      ) : (
+                        bias || "-"
+                      )}
                     </td>
                     <td className="text-white">{it.setup?.confidence ?? "-"}%</td>
                     <td className="text-[#8b949e]">{it.setup?.market_condition || "-"}</td>
