@@ -89,3 +89,18 @@ Implementasi:
 - Konsekuensi: data terikat pada browser. Menghapus cookie & localStorage = identitas baru
   (arsip kosong). Tidak ada sinkronisasi antar device.
 Verified: iteration_3.json — backend 13/13, frontend 100%.
+
+## Update 2026-06 — Pembulatan harga & prediksi berbasis data live
+1. Pembulatan harga (`/app/backend/pricing.py`, dipakai di `analyses/live` & `analyses/upload`):
+   - HALF-UP: < .50 ke bawah, >= .50 ke atas (4679.49→4679, 4679.50→4680, 77140.32→77140, 7140.78→7141)
+   - Presisi per besaran harga: >=1000 → bulat; 100-1000 → 1 desimal; 10-100 → 2; 1-10 → 4; <1 → 5
+     (agar XAU/BTC jadi bilangan bulat tanpa merusak pair FX seperti EURUSD)
+   - Entry, SL, TP1-TP3 dijamin TIDAK ADA yang sama dan urutannya benar sesuai bias
+     (BUY: SL < Entry < TP1 < TP2 < TP3; SELL sebaliknya). Pips dihitung ulang dari harga terbulat
+     dengan pip size: FUTURES 1.0, XAU/XAG 0.1, pair JPY 0.01, lainnya 0.0001.
+2. Prediksi kini di-grounding data live: `providers.fetch_prediction_context()` mengambil snapshot H4
+   XAU/USD + EUR/USD (TwelveData) dan BTCUSDT + ETHUSDT (Binance→Bitget) beserta indikator, plus
+   aliran ETF BTC/ETH dari Sosovalue; cache 300s agar aman terhadap rate limit TwelveData.
+   Konteks disuntikkan ke prompt Gemini dan sumber data disimpan di `predictions.data_sources`
+   serta ditampilkan sebagai badge di kartu prediksi.
+Verified: iteration_4.json — 24/24 backend, frontend 100%.

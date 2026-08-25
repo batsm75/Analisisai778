@@ -21,6 +21,7 @@ load_dotenv()
 import providers
 import ai
 from indicators import compute_indicators
+from pricing import normalize_setup_prices
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("apexquant")
@@ -377,6 +378,7 @@ async def analyses_live(payload: dict, user=Depends(get_current_user)):
         logger.exception("Gemini gagal")
         raise HTTPException(status_code=502, detail=f"AI gagal menghasilkan setup: {e}")
 
+    setup = normalize_setup_prices(setup, sym, market)
     verification = {"status": "pending"} if settings.get("requireDualVerification") else None
     setup["sosovalue"] = {"available": soso.get("available"), "note": soso.get("note")}
     doc = await _persist_analysis(user, market, sym, mode, setup, verification,
@@ -455,6 +457,7 @@ async def analyses_upload(
                 pass
 
     verification = {"status": "pending"} if settings.get("requireDualVerification") else None
+    setup = normalize_setup_prices(setup, sym, market)
     setup["sosovalue"] = {"available": soso.get("available"), "note": soso.get("note")}
     doc = await _persist_analysis(user, market, sym, cur_mode, setup, verification,
                                   "Upload Chart", tfs, indicators_main)
@@ -597,13 +600,25 @@ async def create_prediction(payload: PredictIn, user=Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="Pertanyaan wajib diisi")
     settings = await load_settings(user["user_id"])
     try:
-        result = await ai.generate_prediction(payload.question.strip()[:2000], payload.category, settings)
+        market_ctx = await providers.fetch_prediction_context()
+    except Exception as e:
+        logger.warning("Snapshot prediksi gagal: %s", e)
+        market_ctx = {"instruments": [], "etf_flows": [], "sosovalue_available": False}
+    try:
+        result = await ai.generate_prediction(payload.question.strip()[:2000], payload.category,
+                                             settings, market_ctx)
     except Exception as e:
         logger.exception("Prediksi gagal")
         raise HTTPException(status_code=502, detail=f"AI gagal menghasilkan prediksi: {e}")
     doc = {"prediction_id": str(uuid.uuid4()), "user_id": user["user_id"],
            "question": payload.question.strip(), "category": payload.category,
-           "result": result, "created_at": datetime.now(timezone.utc)}
+           "result": result,
+           "data_sources": {
+               "instruments": [i.get("symbol") for i in market_ctx.get("instruments", [])],
+               "sosovalue": market_ctx.get("sosovalue_available", False),
+               "providers": market_ctx.get("providers"),
+           },
+           "created_at": datetime.now(timezone.utc)}
     await db.predictions.insert_one(dict(doc))
     return _clean(doc)
 

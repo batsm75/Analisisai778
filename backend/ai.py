@@ -188,15 +188,29 @@ Balas HANYA JSON: {{"verified": true/false, "score": 0-100, "reason": "maksimal 
         return {"verified": None, "reason": "Verifikasi sekunder tidak tersedia.", "verifier": "n/a"}
 
 
-async def generate_prediction(question, category, settings):
+async def generate_prediction(question, category, settings, market_ctx=None):
     persona = settings.get("aiPersona") or "Standar (Elite Quant AI)"
     methods = ", ".join(settings.get("methods") or [])
     system = f"""Anda adalah ApexQuant Macro Desk. Persona aktif: {persona} ({PERSONA_BIAS.get(persona, '')}).
 Metode analisis yang mewarnai sudut pandang: {methods}.
 Jawab HANYA JSON valid tanpa markdown, dalam Bahasa Indonesia."""
+
+    ctx = market_ctx or {}
+    instruments = json.dumps(ctx.get("instruments", []), ensure_ascii=False)
+    etf = json.dumps(ctx.get("etf_flows", []), ensure_ascii=False)[:2500]
     prompt = f"""Kategori analisis: {category}
 Pertanyaan pengguna: {question}
 
+[DATA PASAR LIVE — {ctx.get('providers', 'TwelveData, Binance/Bitget, Sosovalue')}]
+Snapshot H4 lintas aset (harga, perubahan, RSI, EMA20/50, kondisi, swing):
+{instruments}
+
+[ALIRAN ETF & ON-CHAIN — SOSOVALUE]
+tersedia: {ctx.get('sosovalue_available')}
+{etf}
+
+Gunakan angka pada data live di atas sebagai dasar kuantitatif; sebutkan level dan angka konkret
+(harga, RSI, aliran dana ETF) di dalam summary, market_impact, dan direction_forecast.
 Lakukan analisis berbasis data makro global, sentimen pasar, dan berita historis relevan yang masih berkaitan.
 Wajib mengisi direction_forecast: prediksi arah pergerakan yang kemungkinan besar terjadi,
 horizon waktu, level kunci, dan peringatan pergerakan/volatilitas beberapa waktu ke depan.

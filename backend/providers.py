@@ -26,9 +26,9 @@ _cache = {}
 CACHE_TTL = 20
 
 
-def _cache_get(key):
+def _cache_get(key, ttl=CACHE_TTL):
     hit = _cache.get(key)
-    if hit and time.time() - hit[0] < CACHE_TTL:
+    if hit and time.time() - hit[0] < ttl:
         return hit[1]
     return None
 
@@ -179,3 +179,54 @@ CRYPTO_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUS
                   "ADAUSDT", "AVAXUSDT", "LINKUSDT", "TONUSDT", "SUIUSDT", "PEPEUSDT"]
 FX_SYMBOLS = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "GBP/JPY", "AUD/USD",
               "USD/CAD", "USD/CHF", "NZD/USD", "EUR/JPY", "XAG/USD", "EUR/GBP"]
+
+SNAPSHOT_TTL = 300
+SNAPSHOT_FX = ["XAU/USD", "EUR/USD"]
+SNAPSHOT_CRYPTO = ["BTCUSDT", "ETHUSDT"]
+
+
+async def fetch_prediction_context():
+    """Snapshot pasar lintas aset (TwelveData + Binance/Bitget) plus aliran ETF Sosovalue,
+    dipakai sebagai grounding data untuk analisis prediksi/news."""
+    from indicators import compute_indicators
+
+    cached = _cache_get("prediction_ctx", SNAPSHOT_TTL)
+    if cached:
+        return cached
+
+    async def one(symbol, market):
+        try:
+            data = await fetch_market_data(symbol, market, "H4")
+            ind = compute_indicators(data["candles"]) or {}
+            closes = [c["close"] for c in data["candles"]]
+            ref = closes[-30] if len(closes) >= 30 else closes[0]
+            change = (data["current_price"] - ref) / ref * 100 if ref else 0
+            return {
+                "symbol": symbol, "source": data["source"],
+                "price": round(data["current_price"], 5),
+                "change_120h_pct": round(change, 2),
+                "rsi_h4": ind.get("rsi"), "ema20": ind.get("ema20"), "ema50": ind.get("ema50"),
+                "condition": ind.get("condition") or ind.get("market_condition"),
+                "swing_high": ind.get("swing_high"), "swing_low": ind.get("swing_low"),
+            }
+        except Exception as e:
+            logger.warning("Snapshot %s gagal: %s", symbol, e)
+            return {"symbol": symbol, "error": str(e)[:120]}
+
+    tasks = [one(s, "FX") for s in SNAPSHOT_FX] + [one(s, "FUTURES") for s in SNAPSHOT_CRYPTO]
+    tasks.append(fetch_sosovalue("BTCUSDT", "FUTURES"))
+    tasks.append(fetch_sosovalue("ETHUSDT", "FUTURES"))
+    import asyncio
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+
+    instruments = [r for r in results[:-2] if not isinstance(r, Exception)]
+    etf = []
+    for r in results[-2:]:
+        if not isinstance(r, Exception) and r.get("available"):
+            etf.append({"type": r.get("etf_type"), "data": r.get("raw")})
+
+    out = {"instruments": instruments, "etf_flows": etf,
+           "sosovalue_available": bool(etf),
+           "providers": "TwelveData (FX/XAU), Binance/Bitget (crypto), Sosovalue (ETF & on-chain)"}
+    _cache_set("prediction_ctx", out)
+    return out

@@ -110,6 +110,22 @@ function PredictionCard({ item, onDelete }) {
       </div>
 
       <div className="label leading-relaxed text-[#6f7885] border-t border-term-line pt-3">
+        {item.data_sources && (
+          <div className="mb-2 flex flex-wrap gap-1.5" data-testid="prediction-sources">
+            <span className="px-2 py-0.5 border border-term-cyan/40 text-term-cyan">
+              DATA LIVE: {(item.data_sources.instruments || []).join(" · ") || "-"}
+            </span>
+            <span
+              className={`px-2 py-0.5 border ${
+                item.data_sources.sosovalue
+                  ? "border-term-buy/40 text-term-buy"
+                  : "border-term-line text-[#6f7885]"
+              }`}
+            >
+              SOSOVALUE {item.data_sources.sosovalue ? "AKTIF" : "N/A"}
+            </span>
+          </div>
+        )}
         {r.risk_disclaimer || "OUTPUT INI BUKAN NASIHAT KEUANGAN."}
       </div>
     </div>
