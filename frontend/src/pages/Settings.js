@@ -58,7 +58,6 @@ export default function Settings() {
         methods: s.methods || [],
         leverage: Number(s.leverage) || 20,
         lotSize: s.lotSize,
-        showPips: !!s.showPips,
         aiPersona: s.aiPersona,
         confidenceThreshold: Number(s.confidenceThreshold) || 70,
         requireDualVerification: !!s.requireDualVerification,
@@ -157,10 +156,7 @@ export default function Settings() {
           </Row>
 
           <div className="space-y-2">
-            {[
-              ["showPips", "TAMPILKAN PIPS DI HASIL"],
-              ["requireDualVerification", "VERIFIKASI SEKUNDER AI"],
-            ].map(([k, label]) => (
+            {[["requireDualVerification", "VERIFIKASI SEKUNDER AI"]].map(([k, label]) => (
               <button
                 key={k}
                 data-testid={`toggle-${k}`}
